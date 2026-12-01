@@ -470,6 +470,24 @@
                     android:textColor="?attr/nxTextDim"
                     android:textSize="12sp" />
 
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="Приватные инструменты"
+                    android:textColor="?attr/nxTextMain"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <CheckBox
+                    app:buttonTint="?attr/nxPrimary"
+                    android:minHeight="48dp"
+                    android:id="@+id/privateToolsCb"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Разрешить контакты, уведомления, экран и геопозицию по голосовой команде"
+                    android:textColor="?attr/nxTextMain" />
+
                 <CheckBox
                     app:buttonTint="?attr/nxPrimary"
                     android:minHeight="48dp"
@@ -512,6 +530,15 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:text="Автоответчик на звонки (примет, поздоровается, положит трубку)"
+                    android:textColor="?attr/nxTextMain" />
+
+                <CheckBox
+                    app:buttonTint="?attr/nxPrimary"
+                    android:minHeight="48dp"
+                    android:id="@+id/callContactsOnlyCb"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Отвечать только сохранённым контактам"
                     android:textColor="?attr/nxTextMain" />
 
                 <Button

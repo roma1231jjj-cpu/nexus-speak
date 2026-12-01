@@ -82,7 +82,7 @@ public final class AssistantEngine {
 
     /** user-facing persona prompt goes on top of hidden base */
     private static String buildSystem(Context ctx) {
-        String user = SettingsStore.system(ctx);
+        String user = PromptTemplates.effectiveText(ctx);
         String profile = SettingsStore.userInfo(ctx);
         StringBuilder sb = new StringBuilder(hiddenPrompt());
         if (user != null && !user.trim().isEmpty()) {
@@ -114,16 +114,26 @@ public final class AssistantEngine {
     }
 
     /** Same pipeline, but tokens are streamed to the caller as they arrive. */
-    public static void processStream(Context ctx, String userText, List<String[]> history,
-                                     StreamCb cb) {
+    public static LlmClient.CancelToken processStream(Context ctx, String userText,
+                                                      List<String[]> history, StreamCb cb) {
         List<String[]> msgs = new ArrayList<>(history);
         appendUser(msgs, userText);
-        stepStream(ctx, msgs, 0, userText, null, false, cb);
+        LlmClient.CancelToken token = new LlmClient.CancelToken();
+        processStream(ctx, userText, msgs, cb, token);
+        return token;
+    }
+
+    /** Caller owns the token so it can cancel before the first callback arrives. */
+    public static void processStream(Context ctx, String userText, List<String[]> history,
+                                     StreamCb cb, LlmClient.CancelToken token) {
+        List<String[]> msgs = new ArrayList<>(history);
+        appendUser(msgs, userText);
+        stepStream(ctx, msgs, 0, userText, null, false, cb, token);
     }
 
     private static void stepStream(Context ctx, List<String[]> msgs, int depth,
                                    String userText, String prevTool, boolean tainted,
-                                   StreamCb cb) {
+                                   StreamCb cb, LlmClient.CancelToken token) {
         String primary = SettingsStore.model(ctx);
         String fallback = SettingsStore.textFallback(ctx);
         String sys = buildSystem(ctx);
@@ -136,10 +146,13 @@ public final class AssistantEngine {
         final StringBuilder acc = new StringBuilder();
         final boolean[] unsafe = {false};
         final boolean[] done = {false};
+        final LlmClient.Usage[] usage = {null};
 
         LlmClient.StreamCb inner = new LlmClient.StreamCb() {
+            @Override public void onUsage(LlmClient.Usage u) { usage[0] = u; }
+
             @Override public void onDelta(String chunk) {
-                if (done[0] || unsafe[0]) return;
+                if (done[0] || unsafe[0] || token.isCancelled()) return;
                 String next = acc.toString() + chunk;
                 if (next.contains("@@")) {
                     unsafe[0] = true;
@@ -151,10 +164,20 @@ public final class AssistantEngine {
             }
 
             @Override public void onDone(String fullText, String error) {
-                if (done[0]) return;
+                if (done[0] || token.isCancelled()) return;
+                if (error != null) {
+                    // If some text was already spoken, a fallback answer would
+                    // repeat it. Finish with the delivered prefix instead.
+                    if (acc.length() > 0) {
+                        done[0] = true;
+                        cb.onDone(acc.toString(), null);
+                    } else {
+                        cb.onDone(null, error);
+                    }
+                    return;
+                }
                 done[0] = true;
-                if (error != null) { cb.onDone(null, error); return; }
-                try { CostTracker.addLast(ctx, primary); } catch (Throwable ignored) {}
+                try { CostTracker.add(ctx, usage[0]); } catch (Throwable ignored) {}
                 String res = fullText != null && !fullText.trim().isEmpty()
                         ? fullText : acc.toString();
                 if (depth >= MAX_LOOPS) {
@@ -172,14 +195,15 @@ public final class AssistantEngine {
                     return;
                 }
                 new Thread(() -> {
+                    if (token.isCancelled()) return;
                     String result = guardTool(ctx, toolJson, userText, tainted);
+                    if (token.isCancelled()) return;
                     List<String[]> next = new ArrayList<>(msgs);
                     next.add(new String[]{"assistant", res});
                     next.add(new String[]{"user", "@@RESULT " + (result.length() > 6000
                             ? result.substring(0, 6000) : result) + "@@"});
-                    step(ctx, next, depth + 1, userText, toolJson,
-                            tainted || untrustedSource(toolJson),
-                            (t, e) -> cb.onDone(t, e));
+                    stepStream(ctx, next, depth + 1, userText, toolJson,
+                            tainted || untrustedSource(toolJson), cb, token);
                 }).start();
             }
         };
@@ -193,15 +217,23 @@ public final class AssistantEngine {
                                 inner.onDone(full, null);
                                 return;
                             }
+                            // A partial primary answer has already reached the
+                            // speaker. Fall back only when nothing was spoken,
+                            // otherwise the second model would say it twice.
+                            if (acc.length() > 0) {
+                                inner.onDone(null, err);
+                                return;
+                            }
                             acc.setLength(0);
                             unsafe[0] = false;
+                            done[0] = false;
                             LlmClient.chatStream(SettingsStore.url(ctx), SettingsStore.key(ctx),
-                                    fallback, sys, msgs, inner);
+                                    fallback, sys, msgs, inner, token);
                         }
-                    });
+                    }, token);
         } else {
             LlmClient.chatStream(SettingsStore.url(ctx), SettingsStore.key(ctx), primary,
-                    sys, msgs, inner);
+                    sys, msgs, inner, token);
         }
     }
 
@@ -214,17 +246,37 @@ public final class AssistantEngine {
         String sys = vision
                 ? hiddenPromptIntroForVision() + userPersona(ctx)
                 : buildSystem(ctx);
-        chatOnce(ctx, primary, sys, msgs, vision, (text, error) -> {
-            if (error != null && fallback != null && !fallback.trim().isEmpty()
-                    && !fallback.trim().equals(primary)) {
-                chatOnce(ctx, fallback, sys, msgs, vision, (t2, e2) -> {
-                    if (e2 != null) cb.onResult(null, error + " / " + e2);
-                    else cb.onResult(t2, null);
-                });
-            } else {
-                cb.onResult(text, error);
+        final LlmClient.Usage[] usage = {null};
+        chatOnce(ctx, primary, sys, msgs, vision, new LlmClient.Callback() {
+            @Override public void onUsage(LlmClient.Usage u) { usage[0] = u; }
+            @Override public void onResult(String text, String error) {
+                if (error != null && fallback != null && !fallback.trim().isEmpty()
+                        && !fallback.trim().equals(primary)) {
+                    chatOnce(ctx, fallback, sys, msgs, vision, new LlmClient.Callback() {
+                        @Override public void onUsage(LlmClient.Usage u) { usage[0] = u; }
+                        @Override public void onResult(String t2, String e2) {
+                            if (e2 != null) {
+                                cb.onResult(null, error + " / " + e2);
+                            } else {
+                                finish(textOr(t2), usage, ctx, cb);
+                            }
+                        }
+                    });
+                } else if (error == null) {
+                    finish(textOr(text), usage, ctx, cb);
+                } else {
+                    cb.onResult(text, error);
+                }
             }
         });
+    }
+
+    private static String textOr(String s) { return s == null ? "" : s; }
+
+    private static void finish(String text, LlmClient.Usage[] usage, Context ctx,
+                               LlmClient.Callback cb) {
+        try { CostTracker.add(ctx, usage[0]); } catch (Throwable ignored) {}
+        cb.onResult(text, null);
     }
 
     private static String hiddenPromptIntroForVision() {
@@ -255,7 +307,7 @@ public final class AssistantEngine {
     }
 
     private static String userPersona(Context ctx) {
-        String user = SettingsStore.system(ctx);
+        String user = PromptTemplates.effectiveText(ctx);
         return user == null || user.trim().isEmpty() ? "" : "\n" + user;
     }
 
@@ -269,7 +321,6 @@ public final class AssistantEngine {
                              String userText, String prevTool, boolean tainted, Cb cb) {
         chatFb(ctx, msgs, false, (res, error) -> {
             if (error != null) { cb.onDone(null, error); return; }
-            try { CostTracker.addLast(ctx, SettingsStore.model(ctx)); } catch (Throwable ignored) {}
             if (depth >= MAX_LOOPS) {
                 cb.onDone(res.replaceAll(TOOL.pattern(), "").trim(), null);
                 return;
@@ -349,6 +400,12 @@ public final class AssistantEngine {
             JSONObject args = tool.optJSONObject("args");
             if (args == null) args = new JSONObject();
 
+            if (("screenshot".equals(action) || "notifications".equals(action)
+                    || "contacts".equals(action) || "location".equals(action)
+                    || "where".equals(action)) && !SettingsStore.privateTools(ctx)) {
+                return "Пользователь не разрешил доступ к личным данным. "
+                        + "Попроси включить «Приватные инструменты» в настройках Нексуса.";
+            }
             if ("screenshot".equals(action)) return doScreenshot(ctx, userText);
             if ("web_search".equals(action) || "open_url".equals(action)) {
                 return "web_search".equals(action)

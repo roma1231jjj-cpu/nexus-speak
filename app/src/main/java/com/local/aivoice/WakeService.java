@@ -139,7 +139,9 @@ public class WakeService extends Service {
             runningFlag = false;
             setRunningPref(false);
             SettingsStore.p(this).edit().putBoolean("wakeEnabled", false).apply();
-        } else {
+        } else if (!ACTION_PAUSE.equals(a) && !ACTION_RESUME.equals(a)) {
+            // Pause/resume only control a service that already runs. Reporting
+            // "running" from a stopped service left a false status in Settings.
             runningFlag = true;
             setRunningPref(true);
         }
@@ -148,14 +150,19 @@ public class WakeService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (ACTION_PAUSE.equals(a)) {
-            paused.set(true);
-            stopListening();
-            return START_STICKY;
-        }
-        if (ACTION_RESUME.equals(a)) {
-            paused.set(false);
-            main.postDelayed(this::listen, 80);
+        if (ACTION_PAUSE.equals(a) || ACTION_RESUME.equals(a)) {
+            if (!running.get()) {
+                // Nothing to pause; do not resurrect the service just to idle.
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            if (ACTION_PAUSE.equals(a)) {
+                paused.set(true);
+                stopListening();
+            } else {
+                paused.set(false);
+                main.postDelayed(this::listen, 80);
+            }
             return START_STICKY;
         }
         // START
@@ -351,7 +358,10 @@ public class WakeService extends Service {
     private void startListeningNow() {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU");
+        // В английском интерфейсе нельзя просить русскую модель: она либо не
+        // слышит «nexus», либо выдаёт русские слова вместо английской фразы.
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,
+                "en".equals(SettingsStore.lang(this)) ? "en-US" : "ru-RU");
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
@@ -380,45 +390,54 @@ public class WakeService extends Service {
         if (list == null) return false;
         for (String s : list) {
             if (s == null) continue;
-            String low = s.toLowerCase(new java.util.Locale("ru", "RU")).trim();
+            String text = s.trim();
+            String low = text.toLowerCase(java.util.Locale.ROOT);
             if (!containsWake(low)) continue;
-            String rest = extractRest(low);
-            onWakeHeard(rest.isEmpty() && !partial ? "" : rest);
+            // Сохраняем регистр исходной фразы: имена и адреса нельзя
+            // отправлять в модель полностью строчными.
+            String rest = extractRest(text);
+            // На частичном результате «нексус» может прийти отдельно от
+            // вопроса. Если открыть панель сейчас, хвост фразы потеряется —
+            // ждём финального результата, где будет весь текст.
+            if (rest.isEmpty() && partial) continue;
+            onWakeHeard(rest);
             return true;
         }
         return false;
     }
 
     /**
-     * Ищем обращение по словам, а не по подстроке: раньше «нексус» внутри любого
-     * слова («анекдоты», «контекст») поднимал ассистента. Теперь слово должно
-     * начинаться с обращения, допускается падежное окончание.
+     * Word-boundary match with at most two Russian case endings: «нексус»,
+     * «нексуса», «нексу», «некси» work, while «анекдоты» and «нексусный» do not.
+     * The old startsWith() matched any word beginning with a stem and also made
+     * extractRest() leave the ending inside the user's request.
      */
-    private boolean containsWake(String low) {
-        String[] tokens = low.split("[^\\p{L}\\p{N}]+");
-        for (String token : tokens) {
-            if (token.isEmpty()) continue;
-            for (String w : WAKE_WORDS) {
-                if (token.equals(w) || token.startsWith(w)) return true;
-                // «нексус» распознаётся и как «нексу», «некси» — сравниваем основу
-                if (w.length() > 5 && token.startsWith(w.substring(0, w.length() - 1))) return true;
-            }
-        }
-        return false;
+    private static final java.util.regex.Pattern WAKE_RE =
+            java.util.regex.Pattern.compile(
+                    "(?iu)(?<![\\p{L}\\p{N}])"
+                            + "(?:(?:нэксус|нексус|нэкси|некси|нэкс|некс)"
+                            + "(?:[аеиоуыэюяйь]{0,2})|nexus)"
+                            + "(?![\\p{L}\\p{N}])");
+
+    static boolean containsWake(String low) {
+        return low != null && WAKE_RE.matcher(low).find();
     }
 
-    private String extractRest(String low) {
-        for (String w : WAKE_WORDS) {
-            int idx = low.indexOf(w);
-            if (idx >= 0) {
-                String rest = low.substring(idx + w.length()).replaceFirst("^[,. ]+", "");
-                for (String f : new String[]{"привет", "слушай", "эй"}) {
-                    if (rest.startsWith(f)) rest = rest.substring(f.length()).replaceFirst("^[,. ]+", "");
-                }
-                return rest;
-            }
+    static String extractRest(String text) {
+        java.util.regex.Matcher m = WAKE_RE.matcher(text);
+        if (!m.find()) return "";
+        String rest = text.substring(m.end()).replaceFirst("^[,.!?\\s]+", "");
+        String lowRest = rest.toLowerCase(java.util.Locale.ROOT);
+        // Only a whole greeting word is dropped: «приветствие» and «history»
+        // must not lose their first letters.
+        java.util.regex.Matcher greet = java.util.regex.Pattern
+                .compile("^(?:привет|слушай|эй|hey|hi)(?![\\p{L}\\p{N}])",
+                        java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE)
+                .matcher(lowRest);
+        if (greet.find()) {
+            rest = rest.substring(greet.end()).replaceFirst("^[,.!?\\s]+", "");
         }
-        return "";
+        return rest;
     }
 
     private void onWakeHeard(String prequery) {

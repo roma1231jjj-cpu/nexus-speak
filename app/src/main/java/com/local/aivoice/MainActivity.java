@@ -50,6 +50,18 @@ public class MainActivity extends AppCompatActivity {
             Ui.fadeIn(this);
         });
         findViewById(R.id.setDefaultBtn).setOnClickListener(v -> {
+            // ACTION_VOICE_INPUT_SETTINGS opens voice-input options, not the
+            // system's "default assistant" chooser. Ask for the actual role.
+            try {
+                android.app.role.RoleManager rm = getSystemService(android.app.role.RoleManager.class);
+                if (rm != null && rm.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT)
+                        && !rm.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT)) {
+                    startActivity(rm.createRequestRoleIntent(
+                            android.app.role.RoleManager.ROLE_ASSISTANT));
+                    return;
+                }
+            } catch (Throwable ignored) {
+            }
             try {
                 startActivity(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS));
             } catch (Throwable t) {

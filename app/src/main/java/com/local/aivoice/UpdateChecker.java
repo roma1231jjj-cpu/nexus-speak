@@ -52,6 +52,20 @@ public final class UpdateChecker {
 
     private static volatile boolean checking = false;
     private static volatile boolean downloading = false;
+
+    /** Forget the short-lived check result (after an install attempt). */
+    static void clearCache() {
+        synchronized (UpdateChecker.class) {
+            lastCheckAt = 0;
+            lastMsg = null;
+            lastNewer = false;
+            lastApk = null;
+            lastName = null;
+            lastSha = null;
+            approvedApk = null;
+            approvedSha = null;
+        }
+    }
     private static long lastCheckAt = 0;
     private static String lastMsg = null;
     private static boolean lastNewer = false;
@@ -66,7 +80,7 @@ public final class UpdateChecker {
 
     /**
      * Тихая проверка (открытие настроек, автообновление). Сообщает только о наличии версии:
-     * download() после неё не запустится — 49 МБ никто не просил качать.
+     * download() после неё не запустится — никто не просил качать APK.
      */
     public static void checkOnly(final Context c, CheckCb cb) {
         runCheck(c, cb, false);

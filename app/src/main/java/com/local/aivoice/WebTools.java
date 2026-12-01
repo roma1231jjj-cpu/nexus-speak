@@ -1,21 +1,27 @@
 package com.local.aivoice;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 
 /** Web access for the assistant: DuckDuckGo search + page reading. */
 public final class WebTools {
+    private static final int MAX_BODY = 1_000_000;
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
-            .followRedirects(true)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .build();
 
     private WebTools() {}
@@ -24,7 +30,7 @@ public final class WebTools {
     public static String search(String query) {
         try {
             String html = get("https://lite.duckduckgo.com/lite/?q=" +
-                    java.net.URLEncoder.encode(query, "UTF-8"), null);
+                    java.net.URLEncoder.encode(query, "UTF-8"));
             List<String[]> out = new ArrayList<>();
             Matcher m = Pattern.compile(
                     "<a rel=\"nofollow\" href=\"([^\"]+)\" class='result-link'>(.*?)</a>",
@@ -50,36 +56,101 @@ public final class WebTools {
             }
             return sb.toString().trim();
         } catch (Exception e) {
-            return "Ошибка поиска: " + e;
+            return "Ошибка поиска: " + e.getMessage();
         }
     }
 
     /** Fetches a page and returns readable text (limit ~4000 chars). */
     public static String openUrl(String url) {
         try {
-            String low = url.trim().toLowerCase(java.util.Locale.ROOT);
+            String raw = url == null ? "" : url.trim();
+            String low = raw.toLowerCase(java.util.Locale.ROOT);
             if (low.startsWith("intent:") || low.startsWith("javascript:")
                     || low.startsWith("data:") || low.startsWith("file:")) {
                 return "Такую ссылку открывать не буду.";
             }
-            if (!low.startsWith("http://") && !low.startsWith("https://")) url = "https://" + url;
-            String html = get(url, null);
+            if (!low.startsWith("http://") && !low.startsWith("https://")) raw = "https://" + raw;
+            String html = get(raw);
             String text = strip(html);
             text = text.replaceAll("\\n{3,}", "\n\n").trim();
             if (text.length() > 4000) text = text.substring(0, 4000) + " …(обрезано)";
             return text;
         } catch (Exception e) {
-            return "Ошибка открытия страницы: " + e;
+            return "Ошибка открытия страницы: " + e.getMessage();
         }
     }
 
-    private static String get(String url, String referer) throws Exception {
-        Request.Builder b = new Request.Builder().url(url)
-                .header("User-Agent",
-                        "Mozilla/5.0 (Linux; Android 13; Pixel) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
-        if (referer != null) b.header("Referer", referer);
-        try (Response r = HTTP.newCall(b.build()).execute()) {
-            return r.body() != null ? r.body().string() : "";
+    private static String get(String url) throws Exception {
+        String next = url;
+        for (int hop = 0; hop < 4; hop++) {
+            validate(next);
+            Request req = new Request.Builder().url(next)
+                    .header("User-Agent", "NexusSpeak/1.10.8 (Android)")
+                    .build();
+            try (Response r = HTTP.newCall(req).execute()) {
+                int code = r.code();
+                if (code >= 300 && code < 400) {
+                    String location = r.header("Location");
+                    if (location == null || location.trim().isEmpty()) {
+                        throw new Exception("редирект без адреса");
+                    }
+                    HttpUrl base = HttpUrl.parse(next);
+                    HttpUrl resolved = base == null ? null : base.resolve(location);
+                    if (resolved == null) throw new Exception("битый редирект");
+                    next = resolved.toString();
+                    continue;
+                }
+                if (!r.isSuccessful()) throw new Exception("HTTP " + code);
+                if (r.body() == null) return "";
+                try (InputStream in = r.body().byteStream()) {
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        if (out.size() + n > MAX_BODY) {
+                            out.write(buf, 0, MAX_BODY - out.size());
+                            break;
+                        }
+                        out.write(buf, 0, n);
+                    }
+                    return out.toString("UTF-8");
+                }
+            }
+        }
+        throw new Exception("слишком много редиректов");
+    }
+
+    /** Rejects userinfo, localhost, private, link-local and multicast targets (SSRF). */
+    private static void validate(String url) throws Exception {
+        HttpUrl parsed = HttpUrl.parse(url);
+        if (parsed == null) throw new Exception("битый адрес");
+        String scheme = parsed.scheme().toLowerCase(java.util.Locale.ROOT);
+        if (!"http".equals(scheme) && !"https".equals(scheme)) {
+            throw new Exception("разрешены только http и https");
+        }
+        if (!parsed.username().isEmpty() || !parsed.password().isEmpty()) {
+            throw new Exception("ссылка содержит логин");
+        }
+        String host = parsed.host().toLowerCase(java.util.Locale.ROOT);
+        if (host.equals("localhost") || host.endsWith(".localhost")
+                || host.endsWith(".local") || host.endsWith(".internal")) {
+            throw new Exception("локальные адреса запрещены");
+        }
+        for (InetAddress a : InetAddress.getAllByName(host)) {
+            if (a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress()
+                    || a.isSiteLocalAddress() || a.isMulticastAddress()) {
+                throw new Exception("локальные адреса запрещены");
+            }
+            byte[] b = a.getAddress();
+            if (b.length == 4) {
+                int first = b[0] & 0xff, second = b[1] & 0xff;
+                if (first == 0 || (first == 100 && second >= 64 && second <= 127)
+                        || (first == 169 && second == 254)) {
+                    throw new Exception("локальные адреса запрещены");
+                }
+            } else if (b.length == 16 && (b[0] & 0xfe) == 0xfc) {
+                throw new Exception("локальные адреса запрещены"); // IPv6 unique-local fc00::/7
+            }
         }
     }
 

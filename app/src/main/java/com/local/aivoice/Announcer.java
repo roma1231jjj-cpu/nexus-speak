@@ -1,47 +1,138 @@
 package com.local.aivoice;
 
 import android.content.Context;
-import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Reads incoming notifications and calls aloud through the assistant voice.
- * Only speaks when the user enabled it; never interrupts the assistant dialog.
+ * Calls are never suppressed by quiet hours. Notifications are deduplicated
+ * per app and rate-limited; when the assistant is answering they wait in a
+ * queue instead of being dropped.
  */
 public final class Announcer {
 
-    private static TtsSpeaker speaker;
-    private static String lastSig = "";
-    private static final AtomicLong lastAt = new AtomicLong(0);
-    private static final Handler main = new Handler(Looper.getMainLooper());
-
-    public static void announcement(Context c, String text) {
-        if (text == null || text.trim().isEmpty()) return;
-        if (!SettingsStore.announceNotifications(c) && !SettingsStore.announceCalls(c)) return;
-        if (AssistantActivity.isBusy()) return; // не перебиваем диалог
-        long now = System.currentTimeMillis();
-        if (now - lastAt.get() < 4000) return;  // антиспам
-        lastAt.set(now);
-
-        // объявления всегда идут «в обычном режиме» — иначе звук уходит в трубку
-        BeepMuter.ensureNormalMode(c);
-        String sig = SettingsStore.ttsEngine(c) + "|" + SettingsStore.voiceVolume(c) + "|"
-                + SettingsStore.ttsRate(c) + "|" + SettingsStore.ttsPitch(c) + "|"
-                + SettingsStore.ttsVoice(c) + "|" + CloudTts.provider(c);
-        if (speaker == null || !sig.equals(lastSig)) {
-            if (speaker != null) speaker.shutdown();
-            speaker = new TtsSpeaker(c, SettingsStore.ttsEngine(c),
-                    SettingsStore.voiceVolume(c), SettingsStore.ttsRate(c),
-                    SettingsStore.ttsPitch(c), SettingsStore.ttsVoice(c), () -> { });
-            lastSig = sig;
+    private static final class Item {
+        final Context ctx;
+        final String text;
+        final String key;
+        final boolean call;
+        Item(Context c, String text, String key, boolean call) {
+            this.ctx = c.getApplicationContext();
+            this.text = text;
+            this.key = key;
+            this.call = call;
         }
-        speaker.speak(text);
     }
 
-    /** 23:00 - 08:00 по умолчанию тихо */
+    private static TtsSpeaker speaker;
+    private static String lastSig = "";
+    private static final ArrayDeque<Item> queue = new ArrayDeque<>();
+    private static final Map<String, Long> lastByKey = new HashMap<>();
+    private static final Handler main = new Handler(Looper.getMainLooper());
+    private static volatile boolean draining = false;
+    private static boolean retryPosted = false;
+    private static long lastSpokenAt = 0;
+    private static Runnable spokenGuard;
+
+    public static void announcement(Context c, String text) {
+        announcement(c, text, "general", false);
+    }
+
+    private static void announcement(Context c, String text, String key, boolean call) {
+        if (text == null || text.trim().isEmpty()) return;
+        if (!SettingsStore.announceNotifications(c) && !SettingsStore.announceCalls(c)) return;
+        long now = System.currentTimeMillis();
+        synchronized (queue) {
+            Long prev = lastByKey.get(key);
+            long cooldown = call ? 5000 : 12000;
+            if (prev != null && now - prev < cooldown) return;
+            lastByKey.put(key, now);
+            if (call) {
+                // A ringing phone outranks notifications: drop queued chatter and
+                // interrupt the current notification so the call is not missed.
+                queue.removeIf(i -> !i.call);
+                queue.addFirst(new Item(c, text.trim(), key, true));
+            } else {
+                if (queue.size() >= 8) queue.removeFirst();
+                queue.addLast(new Item(c, text.trim(), key, false));
+            }
+        }
+        if (call) {
+            if (draining) {
+                try { if (speaker != null) speaker.stop(); } catch (Throwable ignored) {}
+                onSpoken();
+            }
+        }
+        drain();
+    }
+
+    private static void drain() {
+        final Item item;
+        synchronized (queue) {
+            if (draining || queue.isEmpty()) return;
+            item = queue.peekFirst();
+            // Notifications wait for the dialog to finish. A call is announced
+            // immediately: the ringing window is short and missing it is worse.
+            if (AssistantActivity.isBusy() && !item.call) {
+                if (!retryPosted) {
+                    retryPosted = true;
+                    main.postDelayed(() -> { retryPosted = false; drain(); }, 1200);
+                }
+                return;
+            }
+            queue.removeFirst();
+            draining = true;
+        }
+        long wait = 1200 - (System.currentTimeMillis() - lastSpokenAt);
+        if (wait > 0) {
+            main.postDelayed(Announcer::drain, wait);
+            synchronized (queue) { queue.addFirst(item); draining = false; }
+            return;
+        }
+        speak(item);
+    }
+
+    private static void speak(Item item) {
+        // объявления всегда идут «в обычном режиме» — иначе звук уходит в трубку
+        BeepMuter.ensureNormalMode(item.ctx);
+        String sig = SettingsStore.ttsEngine(item.ctx) + "|" + SettingsStore.voiceVolume(item.ctx) + "|"
+                + SettingsStore.ttsRate(item.ctx) + "|" + SettingsStore.ttsPitch(item.ctx) + "|"
+                + SettingsStore.ttsVoice(item.ctx) + "|" + CloudTts.provider(item.ctx);
+        if (speaker == null || !sig.equals(lastSig)) {
+            if (speaker != null) speaker.shutdown();
+            speaker = new TtsSpeaker(item.ctx, SettingsStore.ttsEngine(item.ctx),
+                    SettingsStore.voiceVolume(item.ctx), SettingsStore.ttsRate(item.ctx),
+                    SettingsStore.ttsPitch(item.ctx), SettingsStore.ttsVoice(item.ctx),
+                    Announcer::onSpoken);
+            lastSig = sig;
+        }
+        lastSpokenAt = System.currentTimeMillis();
+        if (spokenGuard != null) main.removeCallbacks(spokenGuard);
+        spokenGuard = () -> {
+            // if the engine never reports completion, do not block the queue forever
+            if (!draining) return;
+            try { if (speaker != null) speaker.stop(); } catch (Throwable ignored) {}
+            onSpoken();
+        };
+        main.postDelayed(spokenGuard, Math.max(8000, item.text.length() * 90L + 5000));
+        speaker.speak(item.text);
+    }
+
+    private static void onSpoken() {
+        if (spokenGuard != null) {
+            main.removeCallbacks(spokenGuard);
+            spokenGuard = null;
+        }
+        synchronized (queue) { draining = false; }
+        main.postDelayed(Announcer::drain, 250);
+    }
+
+    /** 23:00 - 08:00 по умолчанию тихо; звонки это правило не отключает. */
     private static boolean quietNow() {
         int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
         return h >= 23 || h < 8;
@@ -51,6 +142,10 @@ public final class Announcer {
         if (!SettingsStore.announceNotifications(c)) return;
         if (SettingsStore.announceQuiet(c) && quietNow()) return;
         if ("Нексус".equalsIgnoreCase(appLabel)) return;
+        // не читаем пустые/системные «шумовые» уведомления и одинаковый текст
+        String body = ((title == null ? "" : title) + " " + (text == null ? "" : text)).trim();
+        if (body.isEmpty()) return;
+        if (body.matches("(?i)^(проверка обновлений|обновление|charging|зарядка).*$")) return;
         StringBuilder sb = new StringBuilder();
         sb.append(L.s("Уведомление"));
         if (appLabel != null && !appLabel.isEmpty()) sb.append(L.s(" от ")).append(appLabel);
@@ -59,18 +154,28 @@ public final class Announcer {
         if (text != null && !text.isEmpty()) sb.append(text);
         String msg = sb.toString().trim();
         if (msg.length() > 220) msg = msg.substring(0, 220);
-        announcement(c, msg);
+        String key = "n:" + (appLabel == null ? "" : appLabel) + ":" + body.hashCode();
+        announcement(c, msg, key, false);
     }
 
     public static void onCall(Context c, String who) {
         if (!SettingsStore.announceCalls(c)) return;
-        if (SettingsStore.announceQuiet(c) && quietNow()) return;
         String name = who == null || who.trim().isEmpty() ? L.s("неизвестный номер") : who.trim();
-        announcement(c, L.s("Звонит ") + name);
+        // Quiet hours suppress notifications only; a ringing phone is announced.
+        announcement(c, L.s("Звонит ") + name, "call:" + name, true);
     }
 
     public static void stop() {
-        try { if (speaker != null) speaker.stop(); } catch (Throwable ignored) {}
+        synchronized (queue) { queue.clear(); draining = false; }
+        if (spokenGuard != null) {
+            main.removeCallbacks(spokenGuard);
+            spokenGuard = null;
+        }
+        try {
+            if (speaker != null) speaker.shutdown();
+        } catch (Throwable ignored) {}
+        speaker = null;
+        lastSig = "";
     }
 
     private Announcer() {}

@@ -28,15 +28,15 @@
 
 **Install:** download `Nexus.apk` from [Releases](https://github.com/roma1231jjj-cpu/nexus-speak/releases/latest), allow installation from unknown sources, install, then open Settings → provider → paste your API key. It requires Android 13 or newer (`minSdk 33`); on Android 8–12 the APK does not install.
 
-**Privacy:** the app talks only to the LLM provider you configure and to the TTS engine selected in Settings. Cloud TTS is on by default: answer text is sent to the free Google Translate voice; pick the system voice for offline speech. Keys stay in the app's private preferences on the phone (Android SharedPreferences, not hardware-encrypted).
+**Privacy:** the app talks to the LLM provider you configure and to the TTS engine selected in Settings. Cloud TTS is on by default: answer text is sent to the free Google Translate voice; pick the system voice for offline speech. API keys are encrypted with Android Keystore (AES-GCM) in the app's private preferences and are excluded from every backup file.
 
 **Screenshots above** are the app itself: Settings in Midnight, Settings in Frost and the main screen in Graphite, interface switched to English.
 
 **Themes:** three named palettes, switched in Settings → «Тема / Theme» — **Midnight** (black + violet #8B5CF6), **Frost** (white + blue #2563EB) and **Graphite** (graphite + mint #46D39A). The choice is applied instantly with `recreate()`, never restarts the app, and follows the whole interface: main screen, assistant panel, chat, settings, dialogs, status bar and system widget tints.
 
-**Language:** Settings → «Язык / Language» — Русский / English. The choice is saved and applied instantly (`recreate()`), no app restart, no re-login. Voice recognition and TTS stay on the system languages — the switch only changes the UI, so a Russian voice engine keeps speaking Russian.
+**Language:** Settings → «Язык / Language» — Русский / English. The choice is saved and applied instantly (`recreate()`), no app restart, no re-login. Voice recognition listens in the interface language (ru-RU / en-US), and cloud TTS picks Russian or English from each answer's text.
 
-**Build:** JDK 17, Android SDK, the Gradle wrapper committed in the repo (Gradle 8.7). A release build needs your own keystore — see [Build from source](#build-from-source). **The APK attached to the releases is signed with a debug key**: it is a side-loaded build, not a Play Store one.
+**Build:** JDK 17, Android SDK, the Gradle wrapper committed in the repo (Gradle 8.7). A release build needs your own keystore — see [Build from source](#build-from-source). Without a key the release build stops with an error instead of falling back to a debug key. The APKs here are side-loaded builds, not Play Store ones.
 
 The rest of this README is in Russian — ask in the issues if you need an English guide for a specific screen.
 
@@ -51,8 +51,8 @@ The rest of this README is in Russian — ask in the issues if you need an Engli
 ## 🔐 Ключи и приватность
 
 В этой сборке **нет ни API-ключа, ни провайдера по умолчанию** — только код приложения.
-Ключ вводится вами в настройках и лежит в приватных настройках приложения на телефоне.
-Приложение отправляет данные только выбранному вами LLM-провайдеру и в выбранный движок озвучки. Облачная озвучка включена по умолчанию: текст ответа уходит в бесплатный Google-переводчик; системный голос работает без сети. Ключи лежат в приватных `SharedPreferences` приложения, без аппаратного шифрования Android Keystore. Выбор голоса и облака виден в настройках.
+Ключ вводится вами в настройках и шифруется Android Keystore (AES-GCM) в приватных настройках приложения; в резервные копии он не попадает.
+Приложение отправляет данные выбранному вами LLM-провайдеру и в выбранный движок озвучки. Облачная озвучка включена по умолчанию: текст ответа уходит в бесплатный Google-переводчик; системный голос работает без сети. Контакты, уведомления, скриншоты и геопозиция уходят модели только после включения «Приватных инструментов» в настройках.
 
 ## Поддерживаемые провайдеры (OpenAI-совместимые)
 
@@ -96,10 +96,10 @@ apksigner verify --print-certs Nexus.apk   # каким ключом подпи�
 
 Приложение пишет две копии настроек:
 
-- `files/settings-backup.json` — полная, в приватной папке приложения. Переживает обновление, но исчезает вместе с приложением, поэтому не единственный путь восстановления;
+- `files/settings-backup.json` — полные настройки и история диалогов в приватной папке приложения. API-ключей в ней нет. Переживает обновление, но исчезает вместе с приложением;
 - `Загрузки/Nexus Speak/nexus-settings-backup.json` — обезличенная копия: **без API-ключей, токенов и сессий и без личных данных** (`userInfo`, приветствие автоответчика, история диалогов туда не попадают). Такой файл не стыдно переслать или показать. Копия пишется не на каждое изменение настроек, а не чаще раза в минуту.
 
-Восстановление — из выбранного файла: системный диалог SAF (`ACTION_OPEN_DOCUMENT`, `application/zip` или любой файл) отдаёт JSON или ZIP с копией внутри, читается он через `ContentResolver`, поэтому доступ ко всем «Загрузкам» приложению не нужен. Ранее выбранный файл запоминается, и после переустановки приложение пробует восстановиться из него само.
+Восстановление — из выбранного файла: системный диалог SAF (`ACTION_OPEN_DOCUMENT`, `application/zip` или любой файл) отдаёт JSON или ZIP с копией внутри, читается он через `ContentResolver`, поэтому доступ ко всем «Загрузкам» приложению не нужен. Ранее выбранный файл запоминается. При первом запуске после переустановки приложение сначала пробует приватную копию, затем публичную из `Загрузки/Nexus Speak`. API-ключи не восстанавливаются — их нужно ввести заново.
 
 ## Как позвать
 
@@ -135,7 +135,7 @@ apksigner verify --print-certs Nexus.apk   # каким ключом подпи�
 
 ### Автономность
 - **Wake-слово** на системном распознавании речи (нужны «Речевые службы Google», без них Нэксус прямо скажет об этом).
-- **Чтение уведомлений** вслух с фильтром спама и тихими часами (23:00–08:00).
+- **Чтение уведомлений** вслух с тихими часами (23:00–08:00) и защитой от повторов.
 - **Кто звонит** — объявляет имя из контактов.
 - **Автоответчик на звонки**: через N секунд поднимает трубку, говорит приветствие и кладёт (Android не даёт приложению слушать аудио звонка).
 - Плитка в шторке: включить/выключить прослушку одним тапом.
@@ -214,7 +214,7 @@ keyPassword=…
 
 Вместо файла можно задать переменные окружения `NEXUS_KEYSTORE`, `NEXUS_KEYSTORE_PASSWORD`, `NEXUS_KEY_ALIAS`, `NEXUS_KEY_PASSWORD`. Готовый APK — в `app/build/outputs/apk/release/`.
 
-**APK в релизах подписан ключом проекта**, debug-ключ для release запрещён в `build.gradle.kts`. Обновление по `update.json` ставится только поверх приложения с той же подписью, поэтому для своего форка собери релиз своим ключом.
+**Release подписывается вашим ключом**, debug-ключ для release запрещён в `build.gradle.kts`. Обновление по `update.json` ставится только поверх приложения с той же подписью, поэтому для своего форка собери релиз своим ключом.
 
 ## Ограничения (честно)
 

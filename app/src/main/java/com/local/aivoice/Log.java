@@ -13,10 +13,16 @@ public final class Log {
             StringWriter sw = new StringWriter();
             t.printStackTrace(new PrintWriter(sw));
             File f = new File(c.getFilesDir(), "crash.log");
-            // держим журнал в разумных рамках: раньше он рос безлимитно
+            // Держим журнал в разумных рамках, но не стираем его целиком:
+            // последние строки перед новым сбоем как раз и нужны для разбора.
             if (f.exists() && f.length() > 200_000) {
+                byte[] tail = new byte[100_000];
+                try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "r")) {
+                    raf.seek(f.length() - tail.length);
+                    raf.readFully(tail);
+                }
                 try (java.io.FileOutputStream cut = new java.io.FileOutputStream(f)) {
-                    cut.write(new byte[0]);
+                    cut.write(tail);
                 }
             }
             PrintWriter pw = new PrintWriter(new java.io.FileOutputStream(f, true));

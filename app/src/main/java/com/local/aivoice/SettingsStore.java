@@ -36,7 +36,7 @@ public class SettingsStore {
     public static String url(Context c) {
         return Providers.sanitize(p(c).getString("url", DEFAULT_URL));
     }
-    public static String key(Context c) { return p(c).getString("key", DEFAULT_KEY).trim(); }
+    public static String key(Context c) { return SecretStore.get(c, "key"); }
     public static String model(Context c) {
         String m = p(c).getString("model", DEFAULT_MODEL).trim();
         // если основная не выбрана, а резервная есть — работать на резервной,
@@ -100,6 +100,15 @@ public class SettingsStore {
         p(c).edit().putString("userInfo", v == null ? "" : v).apply();
     }
 
+    /** Explicit consent for contacts, active notifications and screenshots. */
+    public static boolean privateTools(Context c) {
+        return p(c).getBoolean("privateTools", false);
+    }
+
+    public static void setPrivateTools(Context c, boolean on) {
+        p(c).edit().putBoolean("privateTools", on).apply();
+    }
+
     public static boolean announceNotifications(Context c) {
         return p(c).getBoolean("announceNotifications", false);
     }
@@ -122,6 +131,15 @@ public class SettingsStore {
     }
 
     public static boolean callAutoHangup(Context c) { return p(c).getBoolean("callHangup", true); }
+
+    /** Safe default: auto-answer only numbers saved in contacts. */
+    public static boolean callContactsOnly(Context c) {
+        return p(c).getBoolean("callContactsOnly", true);
+    }
+
+    public static void setCallContactsOnly(Context c, boolean on) {
+        p(c).edit().putBoolean("callContactsOnly", on).apply();
+    }
 
     public static int callAnswerDelay(Context c) { return p(c).getInt("callDelay", 6); }
 
@@ -170,9 +188,9 @@ public class SettingsStore {
     public static void save(Context c, String url, String key, String model, String visionModel,
                             String textFallback, String visionFallback,
                             boolean visionEnabled, String system, boolean wakeEnabled) {
+        SecretStore.put(c, "key", key == null ? "" : key);
         p(c).edit()
                 .putString("url", url)
-                .putString("key", key)
                 .putString("model", model)
                 .putString("visionModel", visionModel)
                 .putString("textFallback", textFallback)

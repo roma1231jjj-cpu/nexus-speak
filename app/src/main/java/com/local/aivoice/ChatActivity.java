@@ -396,15 +396,22 @@ public class ChatActivity extends AppCompatActivity {
                 state.setText(L.s("онлайн"));
                 SessionStore.Session now = SessionStore.current(ChatActivity.this);
                 boolean same = now != null && (startedId == null || startedId.equals(now.id));
-                if (isFinishing() || isDestroyed()) return;
                 if (error != null) {
+                    // Keep a user/assistant pair even on failure, otherwise the
+                    // next request sees two user turns in a row.
+                    String failed = L.s("Ошибка: ") + error;
+                    SessionStore.appendTo(ChatActivity.this, startedId, "assistant", failed);
                     // иначе текст ошибки падал в пузырь уже другого диалога
-                    if (same) aiBubble.setText(L.s("Ошибка: ") + error);
+                    if (!isFinishing() && !isDestroyed() && same) {
+                        aiBubble.setText(failed);
+                    }
                     return;
                 }
                 String out = finalText == null ? "" : finalText;
-                // ответ всегда ложится в тот диалог, где был задан вопрос
+                // ответ всегда ложится в тот диалог, где был задан вопрос,
+                // даже если экран уже закрывают: запрос оплачен
                 SessionStore.appendTo(ChatActivity.this, startedId, "assistant", out);
+                if (isFinishing() || isDestroyed()) return;
                 if (same) {
                     aiBubble.setText(out);
                     scrollToBottom();

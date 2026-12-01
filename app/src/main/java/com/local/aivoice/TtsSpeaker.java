@@ -49,6 +49,8 @@ public class TtsSpeaker {
     private volatile boolean speaking = false;
     private int queued = 0;
     private int initAttempt = 0;
+    /** distinguishes callbacks from an engine that retry() already replaced */
+    private int initSeq = 0;
     private StateListener stateListener;
 
     /** локаль, реально стоящая у движка, и язык последнего текста */
@@ -266,15 +268,16 @@ public class TtsSpeaker {
 
     private void init() {
         initAttempt++;
+        final int seq = ++initSeq;
         String useEngine = resolveEngine();
         try {
             if (useEngine.isEmpty()) {
-                tts = new TextToSpeech(ctx, this::onInit);
+                tts = new TextToSpeech(ctx, status -> onInit(status, seq));
             } else {
-                tts = new TextToSpeech(ctx, this::onInit, useEngine);
+                tts = new TextToSpeech(ctx, status -> onInit(status, seq), useEngine);
             }
         } catch (Throwable t) {
-            onInit(TextToSpeech.ERROR);
+            onInit(TextToSpeech.ERROR, seq);
             return;
         }
         // не убиваем движок насовсем: если за 10с не поднялся — отпускаем диалог,
@@ -325,7 +328,8 @@ public class TtsSpeaker {
         init();
     }
 
-    private void onInit(int status) {
+    private void onInit(int status, int seq) {
+        if (seq != initSeq) return; // a newer engine superseded this callback
         if (status != TextToSpeech.SUCCESS) {
             failed = true;
             problem = "no_engine";
@@ -498,6 +502,7 @@ public class TtsSpeaker {
             t.speak(text, flush ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, params, id);
         } catch (Throwable t2) {
             fired.remove(id);
+            synchronized (this) { queued = 0; }
             notifyDone();
         }
     }
@@ -509,8 +514,13 @@ public class TtsSpeaker {
         cloudError = null;
         applyLanguage(text);
         if (cloud != null) {
+            // streaming may append after the first phrase already finished;
+            // without resetting cloudDone the final TTS callback was swallowed
+            if (cloudDone.get()) cloudDone.set(false);
             synchronized (this) {
-                pendingText = pendingText == null ? text : pendingText + " " + text;
+                // keep only the phrase that is not yet confirmed: if the cloud
+                // fails, the system voice must not repeat the whole answer
+                pendingText = text;
             }
             speaking = true;
             notifyState(true);
@@ -565,6 +575,7 @@ public class TtsSpeaker {
     }
 
     public void shutdown() {
+        initSeq++; // ignore a late onInit from the engine being destroyed
         if (cloud != null) { cloud.shutdown(); cloud = null; }
         synchronized (this) {
             gen++;

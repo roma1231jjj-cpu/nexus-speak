@@ -23,7 +23,8 @@ public final class App extends Application {
         // страховка: если прошлый запуск замьютил медиапоток и умер — вернуть звук
         try { BeepMuter.unmute(this); } catch (Throwable ignored) {}
         try { Backup.restoreIfNeeded(this); } catch (Throwable ignored) {}
-        // один раз переводим голос на живой Edge-нейроголос: системный звучал роботом
+        // Probe the selected cloud voice once if it is Edge: the first answer
+        // then knows whether the endpoint is reachable instead of timing out.
         try { CloudTts.probeAsync(this); } catch (Throwable ignored) {}
         // прогреваем движок распознавания, иначе голосовая панель
         // начинает слушать только через 2–3 секунды после запуска
@@ -31,31 +32,28 @@ public final class App extends Application {
         // проверка «есть ли движок озвучки» раньше делалась синхронно в настройках
         // и вешала экран на 3 секунды — теперь один раз при старте, в фоне
         try { TtsProbe.start(this); } catch (Throwable ignored) {}
-        // окно «ещё слушаю» после ответа было 20 секунд — оставляем 8, но
-        // только один раз: если человек сам выбрал своё значение, не трогаем
+        // Talk window used to default to 20 s. Only an absent key is migrated:
+        // a stored 20 may be the user's explicit choice and must not be changed.
         try {
             android.content.SharedPreferences sp = SettingsStore.p(this);
             if (!sp.getBoolean("talkWindowMigrated", false)) {
-                int cur = sp.getInt("talkWindow", 20);
-                sp.edit().putBoolean("talkWindowMigrated", true)
-                        .putInt("talkWindow", cur == 20 ? 8 : cur).apply();
-            }
-        } catch (Throwable ignored) {}
-        try {
-            android.content.SharedPreferences sp = SettingsStore.p(this);
-            if (!sp.getBoolean("voiceEdgeDefault", false)) {
-                String cur = sp.getString("ttsCloud", "");
                 android.content.SharedPreferences.Editor e = sp.edit()
-                        .putBoolean("voiceEdgeDefault", true);
-                if (cur.isEmpty() || CloudTts.FREE.equals(cur)) {
-                    e.putString("ttsCloud", CloudTts.EDGE).putString("ttsCloudVoice", "");
-                }
+                        .putBoolean("talkWindowMigrated", true);
+                if (!sp.contains("talkWindow")) e.putInt("talkWindow", 8);
                 e.apply();
             }
         } catch (Throwable ignored) {}
+        // Default cloud voice stays Google/free. Do not silently switch existing
+        // users to the undocumented Edge endpoint.
         // любое изменение настроек -> отложенная копия (переживает обновление и переустановку)
         try {
-            prefListener = (sp, k) -> scheduleBackup();
+            prefListener = (sp, k) -> {
+                // spend counters change on every request and sessions on every
+                // message; backing up either is pure I/O churn.
+                if (k != null && (k.startsWith("spend_") || "sessions".equals(k)
+                        || "currentSession".equals(k) || "backupUri".equals(k))) return;
+                scheduleBackup();
+            };
             SettingsStore.p(this).registerOnSharedPreferenceChangeListener(prefListener);
         } catch (Throwable ignored) {}
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
@@ -69,7 +67,9 @@ public final class App extends Application {
                 PrintWriter pw = new PrintWriter(new java.io.FileOutputStream(f, true));
                 pw.append(log);
                 pw.close();
-                copyToDownloads(log);
+                // Crash text stays in app-private storage: it may contain a
+                // notification or a piece of the user's dialogue. Never publish
+                // it to shared Downloads.
                 if (Looper.myLooper() == Looper.getMainLooper()) {
                     Toast.makeText(this, L.s("Нексус упал: ") + e, Toast.LENGTH_LONG).show();
                 }
@@ -101,24 +101,4 @@ public final class App extends Application {
         bg.postDelayed(doBackup, 10_000);
     }
 
-    private void copyToDownloads(String text) {
-        try {
-            android.content.ContentValues cv = new android.content.ContentValues();
-            cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME,
-                    "NexusCrash_" + System.currentTimeMillis() + ".txt");
-            cv.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain");
-            android.net.Uri uri = getContentResolver().insert(
-                    android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-            if (uri != null) {
-                try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) {
-                    os.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
-    @SuppressWarnings("unused")
-    private static void unused(SharedPreferences s) {
-    }
 }

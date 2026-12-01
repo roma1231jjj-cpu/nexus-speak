@@ -513,5 +513,22 @@
   "Подпись APK не совпадает с подписью установленного ": "The APK signature does not match the installed ",
   "Не удалось проверить подпись APK — установка отменена, ": "Could not verify the APK signature — install cancelled, ",
   "Обновление отменено: подпись APK не совпадает с приложением ": "Update cancelled: the APK signature does not match the app ",
-  "Не удалось открыть файл копии: ": "Could not open the backup file: "
+  "Не удалось открыть файл копии: ": "Could not open the backup file: ",
+  "Максимально кратко": "As brief as possible",
+  "Дружелюбный болтун": "Friendly talker",
+  "Секретарь": "Secretary",
+  "Технарь": "Tech expert",
+  "Переводчик": "Translator",
+  "Детский режим": "Kids mode",
+  "адрес обновлений должен быть https": "the update URL must be https",
+  "Адрес провайдера должен начинаться с https:// или http://": "The provider URL must start with https:// or http://",
+  "Скачивание уже идёт — дождись его окончания": "A download is already running — wait for it to finish",
+  "Ссылка на APK должна быть https — обновление отменено": "The APK link must be https — update cancelled",
+  "Не удалось открыть установщик: ": "Could not open the installer: ",
+  "Установщик не передал окно подтверждения — попробуй скачать обновление ещё раз": "The installer did not provide a confirmation screen — try downloading the update again",
+  "файл слишком большой": "the file is too large",
+  " сек, затем приветствие. Отвечает только сохранённым контактам": " sec, then the greeting. Answers saved contacts only",
+  "Скачать новую версию (~": "Download the new version (~",
+  " МБ)?": " MB)?",
+  "Облачная озвучка не ответила — говорю системным голосом. Нажми, чтобы открыть настройки.": "Cloud voice did not answer — using the system voice. Tap to open settings."
 }

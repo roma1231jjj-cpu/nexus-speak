@@ -13,8 +13,13 @@ public final class Memory {
         String cur = SettingsStore.userInfo(c);
 
         if ("clear".equals(mode)) {
-            SettingsStore.setUserInfo(c, "");
-            return "Память очищена. Больше ничего о пользователе не помню.";
+            if (!text.isEmpty()) {
+                // «очисти память о работе» — это forget, а не стирание всего
+                mode = "forget";
+            } else {
+                SettingsStore.setUserInfo(c, "");
+                return "Память очищена. Больше ничего о пользователе не помню.";
+            }
         }
         if ("show".equals(mode) || text.isEmpty()) {
             return cur.isEmpty() ? "Память пуста." : "В памяти: " + cur;
@@ -52,9 +57,20 @@ public final class Memory {
             next = cur.isEmpty() ? text
                     : cur + (cur.trim().endsWith(".") ? " " : ". ") + text;
         }
-        if (next.length() > 2000) next = next.substring(next.length() - 2000);
+        next = clamp(next, 2000);
         SettingsStore.setUserInfo(c, next);
         return ("replace".equals(mode) ? "Память обновлена: " : "Запомнил: ") + text;
+    }
+
+    /** Trim from a sentence boundary instead of cutting a fact in half. */
+    private static String clamp(String s, int max) {
+        if (s.length() <= max) return s;
+        int cut = s.length() - max;
+        int dot = s.indexOf(". ", cut);
+        if (dot >= 0 && dot + 2 < s.length()) return s.substring(dot + 2).trim();
+        int space = s.indexOf(' ', cut);
+        if (space >= 0 && space + 1 < s.length()) return s.substring(space + 1).trim();
+        return s.substring(cut).trim();
     }
 
     private Memory() {}

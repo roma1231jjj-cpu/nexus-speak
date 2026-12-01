@@ -41,6 +41,12 @@ final class EdgeTts {
     private static final String WS_BASE =
             "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1";
 
+    /** One shared client: a new OkHttpClient per phrase leaked threads and connections. */
+    private static final OkHttpClient HTTP = new OkHttpClient.Builder()
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build();
+
     /** голос по умолчанию для языка текста */
     static String defaultVoice(String langTag) {
         String t = langTag == null ? "" : langTag.toLowerCase(Locale.ROOT);
@@ -73,21 +79,15 @@ final class EdgeTts {
         final int[] refused = {0};
         final String langTag = langOf(voice, text);
 
-        OkHttpClient http = new OkHttpClient.Builder()
-                .connectTimeout(6, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                .build();
-
+        // No forged browser Origin or Edge user-agent: the request identifies
+        // itself honestly. This endpoint is undocumented and may refuse the app;
+        // that is reported to the user instead of impersonating another client.
         Request wsReq = new Request.Builder().url(url)
                 .header("Pragma", "no-cache")
                 .header("Cache-Control", "no-cache")
-                .header("Origin", "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold")
-                .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                        + "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 "
-                        + "Safari/537.36 Edg/130.0.0.0")
-                .header("Accept-Language", "en-US,en;q=0.9")
+                .header("Accept-Language", L.isEn() ? "en-US,en;q=0.9" : "ru-RU,ru;q=0.9")
                 .build();
-        WebSocket ws = http.newWebSocket(wsReq,
+        WebSocket ws = HTTP.newWebSocket(wsReq,
                 new WebSocketListener() {
                     @Override public void onOpen(WebSocket webSocket, Response response) {
                         try {
@@ -179,9 +179,11 @@ final class EdgeTts {
                 .replace("<", "&lt;")
                 .replace(">", "&gt;");
         String name = voice == null || voice.trim().isEmpty()
-                ? defaultVoice(langTag) : voice.trim();
+                ? defaultVoice(langTag) : voice.trim().replaceAll("[^A-Za-z0-9_-]", "");
+        String safeLang = langTag == null ? "ru-RU"
+                : langTag.replaceAll("[^A-Za-z0-9-]", "");
         String ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' "
-                + "xml:lang='" + langTag + "'><voice name='" + name + "'>"
+                + "xml:lang='" + safeLang + "'><voice name='" + name + "'>"
                 + "<prosody rate='" + rate + "' pitch='+0Hz'>" + escaped + "</prosody>"
                 + "</voice></speak>";
         return "X-RequestId:" + UUID.randomUUID().toString().replace("-", "") + "\r\n"

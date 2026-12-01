@@ -123,11 +123,24 @@ public class SettingsActivity extends AppCompatActivity {
             if (on) {
                 askPermissions(new String[]{
                         Manifest.permission.ANSWER_PHONE_CALLS,
-                        Manifest.permission.READ_PHONE_STATE});
+                        Manifest.permission.READ_PHONE_STATE,
+                        Manifest.permission.READ_CALL_LOG,
+                        Manifest.permission.READ_CONTACTS});
                 Toast.makeText(this, L.s("Автоответчик включён: ") + SettingsStore.callAnswerDelay(this)
-                        + L.s(" сек, затем приветствие"), Toast.LENGTH_LONG).show();
+                        + L.s(" сек, затем приветствие. Отвечает только сохранённым контактам"),
+                        Toast.LENGTH_LONG).show();
             }
         });
+
+        findViewById(R.id.privateToolsCb).setOnClickListener(v -> {
+            boolean on = ((android.widget.CheckBox) v).isChecked();
+            SettingsStore.setPrivateTools(this, on);
+            if (on) askPermissions(new String[]{Manifest.permission.READ_CONTACTS});
+        });
+
+        findViewById(R.id.callContactsOnlyCb).setOnClickListener(v ->
+                SettingsStore.setCallContactsOnly(this,
+                        ((android.widget.CheckBox) v).isChecked()));
 
         findViewById(R.id.callSetupBtn).setOnClickListener(v -> editCallAnswer());
 
@@ -149,7 +162,9 @@ public class SettingsActivity extends AppCompatActivity {
                         Manifest.permission.READ_PHONE_STATE)
                         != PackageManager.PERMISSION_GRANTED) {
                 ActivityCompat.requestPermissions(this,
-                        new String[]{Manifest.permission.READ_PHONE_STATE}, PERMS + 1);
+                        new String[]{Manifest.permission.READ_PHONE_STATE,
+                                Manifest.permission.READ_CALL_LOG,
+                                Manifest.permission.READ_CONTACTS}, PERMS + 1);
             }
             saveAnnounce();
         });
@@ -269,8 +284,7 @@ public class SettingsActivity extends AppCompatActivity {
             @Override public void beforeTextChanged(CharSequence cs, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence cs, int a, int b, int c) {}
             @Override public void afterTextChanged(android.text.Editable e) {
-                SettingsStore.p(SettingsActivity.this).edit()
-                        .putString("ttsCloudKey", e.toString().trim()).apply();
+                SecretStore.put(SettingsActivity.this, "ttsCloudKey", e.toString());
                 renderCloud();
             }
         });
@@ -317,7 +331,7 @@ public class SettingsActivity extends AppCompatActivity {
             @Override public void afterTextChanged(android.text.Editable e) {
                 String v = e.toString().trim();
                 if (!v.equals(SettingsStore.key(SettingsActivity.this))) {
-                    SettingsStore.p(SettingsActivity.this).edit().putString("key", v).apply();
+                    SecretStore.put(SettingsActivity.this, "key", v);
                 }
             }
         });
@@ -536,7 +550,7 @@ public class SettingsActivity extends AppCompatActivity {
                 on && CloudTts.OPENAI.equals(p) ? View.VISIBLE : View.GONE);
         cloudUrlEt.setVisibility(on && CloudTts.OPENAI.equals(p) ? View.VISIBLE : View.GONE);
         cloudVoiceSel.setText(prettyCloudVoice(p, CloudTts.voice(this)));
-        String key = SettingsStore.p(this).getString("ttsCloudKey", "");
+        String key = SecretStore.get(this, "ttsCloudKey");
         if (!key.equals(cloudKeyEt.getText().toString())) cloudKeyEt.setText(key);
         String url = SettingsStore.p(this).getString("ttsCloudUrl", "");
         if (!url.equals(cloudUrlEt.getText().toString())) cloudUrlEt.setText(url);
@@ -600,7 +614,7 @@ public class SettingsActivity extends AppCompatActivity {
         status.setTextColor(Ui.color(this, R.attr.nxTextDim));
         String p = cloudValue == null ? "" : cloudValue;
         if (!p.isEmpty() && !CloudTts.EDGE.equals(p) && !CloudTts.FREE.equals(p)
-                && SettingsStore.p(this).getString("ttsCloudKey", "").trim().isEmpty()) {
+                && SecretStore.get(this, "ttsCloudKey").trim().isEmpty()) {
             status.setTextColor(Ui.color(this, R.attr.nxWarn));
             status.setText(L.s("Нужен API-ключ этого сервиса"));
             return;
@@ -647,7 +661,7 @@ public class SettingsActivity extends AppCompatActivity {
             return;
         }
         if (!CloudTts.EDGE.equals(cloudValue) && !CloudTts.FREE.equals(cloudValue)
-                && SettingsStore.p(this).getString("ttsCloudKey", "").trim().isEmpty()) {
+                && SecretStore.get(this, "ttsCloudKey").trim().isEmpty()) {
             Toast.makeText(this, L.s("Нужен API-ключ озвучки"), Toast.LENGTH_SHORT).show();
             return;
         }
@@ -942,7 +956,10 @@ public class SettingsActivity extends AppCompatActivity {
             String prevUrl = Providers.norm(SettingsStore.url(this));
             SettingsStore.p(this).edit().putString("url", row.value).apply();
             if (!prevUrl.equals(Providers.norm(row.value))) {
-                // у нового провайдера свои имена моделей — старые не подойдут
+                // у нового провайдера свои имена моделей и свой ключ — старый
+                // ключ от чужого сервиса только давал 401 после переключения
+                SecretStore.put(this, "key", "");
+                if (keyEt != null) keyEt.setText("");
                 modelValue = null;
                 visionValue = null;
                 textFbValue = null;
@@ -1013,7 +1030,14 @@ public class SettingsActivity extends AppCompatActivity {
             return;
         }
         modelCatalogStatus.setText(L.s("Загружаю каталог моделей…"));
-        ModelCatalog.fetch(SettingsStore.url(this), SettingsStore.key(this), (models, error) -> {
+        final String requestedUrl = SettingsStore.url(this);
+        final String requestedKey = SettingsStore.key(this);
+        ModelCatalog.fetch(requestedUrl, requestedKey, (models, error) -> {
+            // Пока сеть отвечала, человек мог сменить провайдера или закрыть
+            // настройки. Старый ответ не должен затирать новый каталог и падать
+            // на уже уничтоженной Activity.
+            if (isFinishing() || isDestroyed()) return;
+            if (!Providers.norm(requestedUrl).equals(Providers.norm(SettingsStore.url(this)))) return;
             if (error != null) {
                 modelCatalogStatus.setText(L.s("Ошибка каталога: ") + error + L.s(" (нажми, чтобы повторить)"));
                 return;
@@ -1040,7 +1064,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     /**
      * Тихая проверка — только проверка. Раньше каждое открытие настроек при
-     * включённом автообновлении начинало качать ~49 МБ без спроса; теперь
+     * включённом автообновлении начинало качать десятки мегабайт без спроса; теперь
      * скачивание происходит лишь по нажатию «Проверить обновления».
      */
     private void checkUpdatesSilently() {
@@ -1052,9 +1076,14 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void askDownload(String apkUrl, String name) {
+        long bytes = 0;
+        try { bytes = new java.io.File(getPackageCodePath()).length(); } catch (Throwable ignored) {}
+        String size = bytes > 0
+                ? String.format(java.util.Locale.US, "%.0f", bytes / (1024.0 * 1024.0))
+                : "?";
         new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(L.s("Обновление ") + name)
-                .setMessage(L.s("Скачать новую версию (~49 МБ)?"))
+                .setMessage(L.s("Скачать новую версию (~") + size + L.s(" МБ)?"))
                 .setPositiveButton(L.s("Скачать"), (d, w) -> startDownload(apkUrl, name))
                 .setNegativeButton(L.s("Позже"), null)
                 .show();
@@ -1065,9 +1094,11 @@ public class SettingsActivity extends AppCompatActivity {
         findViewById(R.id.checkUpdateBtn).setEnabled(false);
         UpdateChecker.download(this, apkUrl, name, new UpdateChecker.DownloadCb() {
             @Override public void onProgress(int percent) {
+                if (isFinishing() || isDestroyed()) return;
                 updateStatus.setText(L.s("Скачивание… ") + percent + "%");
             }
             @Override public void onDone(java.io.File apk, String n, String error) {
+                if (isFinishing() || isDestroyed()) return;
                 findViewById(R.id.checkUpdateBtn).setEnabled(true);
                 if (error != null) {
                     updateStatus.setText(L.s("Ошибка скачивания: ") + error);
@@ -1434,6 +1465,7 @@ public class SettingsActivity extends AppCompatActivity {
                 Manifest.permission.READ_CONTACTS,
                 Manifest.permission.POST_NOTIFICATIONS,
                 Manifest.permission.READ_PHONE_STATE,
+                Manifest.permission.READ_CALL_LOG,
                 Manifest.permission.ANSWER_PHONE_CALLS,
                 Manifest.permission.ACCESS_FINE_LOCATION,
                 Manifest.permission.ACCESS_COARSE_LOCATION
@@ -1478,6 +1510,7 @@ public class SettingsActivity extends AppCompatActivity {
                 L.s("Ответь ровно одним словом: работает?"),
                 new ArrayList<>(),
                 (text, err) -> {
+                    if (isFinishing() || isDestroyed()) return;
                     if (err == null) {
                         Toast.makeText(this, L.s("Работает. Ответ модели: ") + text,
                                 Toast.LENGTH_LONG).show();
@@ -1759,12 +1792,16 @@ public class SettingsActivity extends AppCompatActivity {
         autoUpdateCb.setChecked(SettingsStore.autoUpdate(this));
         userInfoEt.setText(SettingsStore.userInfo(this));
 
+        ((android.widget.CheckBox) findViewById(R.id.privateToolsCb))
+                .setChecked(SettingsStore.privateTools(this));
         ((android.widget.CheckBox) findViewById(R.id.announceNotifCb))
                 .setChecked(SettingsStore.announceNotifications(this));
         ((android.widget.CheckBox) findViewById(R.id.announceCallsCb))
                 .setChecked(SettingsStore.announceCalls(this));
         ((android.widget.CheckBox) findViewById(R.id.callAnswerCb))
                 .setChecked(SettingsStore.callAnswer(this));
+        ((android.widget.CheckBox) findViewById(R.id.callContactsOnlyCb))
+                .setChecked(SettingsStore.callContactsOnly(this));
         ((android.widget.CheckBox) findViewById(R.id.amoledCb))
                 .setChecked(SettingsStore.amoled(this));
         ((android.widget.CheckBox) findViewById(R.id.announceQuietCb))
@@ -1825,12 +1862,21 @@ public class SettingsActivity extends AppCompatActivity {
                      java.io.BufferedReader r = new java.io.BufferedReader(
                              new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8))) {
                     String line;
-                    while ((line = r.readLine()) != null) sb.append(line);
+                    while ((line = r.readLine()) != null) {
+                        sb.append(line);
+                        if (sb.length() > 1_000_000) {
+                            throw new IllegalArgumentException(L.s("файл слишком большой"));
+                        }
+                    }
                 }
                 org.json.JSONObject j = new org.json.JSONObject(sb.toString());
+                String importedUrl = Providers.sanitize(
+                        j.optString("url", SettingsStore.url(this)));
+                String badUrl = LlmClient.insecureUrl(importedUrl);
+                if (badUrl != null) throw new IllegalArgumentException(badUrl);
+                SecretStore.put(this, "key", j.optString("key", SettingsStore.key(this)));
                 SettingsStore.p(this).edit()
-                        .putString("url", j.optString("url", SettingsStore.url(this)))
-                        .putString("key", j.optString("key", SettingsStore.key(this)))
+                        .putString("url", importedUrl)
                         .putString("model", j.optString("model", SettingsStore.model(this)))
                         .putString("visionModel", j.optString("visionModel", SettingsStore.visionModel(this)))
                         .putString("textFallback", j.optString("textFallback", ""))

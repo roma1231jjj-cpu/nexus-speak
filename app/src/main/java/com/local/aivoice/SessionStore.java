@@ -54,10 +54,12 @@ public final class SessionStore {
                         if (!text.isEmpty()) s.messages.add(new String[]{role, text});
                     }
                 }
+                trimMessages(s);
                 cache.add(s);
             }
         } catch (Exception ignored) {
         }
+        while (cache.size() > MAX_SESSIONS) cache.remove(cache.size() - 1);
         if (currentId == null && !cache.isEmpty()) currentId = cache.get(0).id;
     }
 
@@ -89,11 +91,22 @@ public final class SessionStore {
         while (s.messages.size() > MAX_MESSAGES) s.messages.remove(0);
         int total = 0;
         for (int i = s.messages.size() - 1; i >= 0; i--) {
-            total += s.messages.get(i)[1].length();
-            if (total > MAX_CHARS && i > 0) {
-                s.messages.subList(0, i).clear();
-                return;
+            String text = s.messages.get(i)[1];
+            total += text.length();
+            if (total > MAX_CHARS) {
+                if (i > 0) {
+                    s.messages.subList(0, i + 1).clear();
+                } else {
+                    // a single huge message must still fit the provider limit
+                    String tail = text.substring(Math.max(0, text.length() - MAX_CHARS));
+                    s.messages.set(0, new String[]{s.messages.get(0)[0], "…" + tail});
+                }
+                break;
             }
+        }
+        // never leave an assistant reply without the user turn before it
+        while (!s.messages.isEmpty() && !"user".equals(s.messages.get(0)[0])) {
+            s.messages.remove(0);
         }
     }
 
@@ -164,8 +177,13 @@ public final class SessionStore {
 
     public static synchronized void select(Context c, String id) {
         load(c);
-        currentId = id;
-        save(c);
+        for (Session s : cache) {
+            if (s.id.equals(id)) {
+                currentId = id;
+                save(c);
+                return;
+            }
+        }
     }
 
     public static synchronized void delete(Context c, String id) {
@@ -199,6 +217,7 @@ public final class SessionStore {
         // move to top
         cache.remove(s);
         cache.add(0, s);
+        while (cache.size() > MAX_SESSIONS) cache.remove(cache.size() - 1);
         save(c);
     }
 

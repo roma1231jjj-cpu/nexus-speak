@@ -80,14 +80,27 @@ public final class ScreenGrab {
         if (android.os.Build.VERSION.SDK_INT >= 34) {
             // на 14 повторно использовать проекцию нельзя — гасим сервис,
             // иначе висит уведомление «может снимать экран»
-            ScreenGrabService.projection = null;
+            ScreenGrabService.releaseProjection();
             try { ctx.stopService(new Intent(ctx, ScreenGrabService.class)); } catch (Throwable ignored) {}
         }
         if (bmp == null) return null;
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        bmp.compress(Bitmap.CompressFormat.JPEG, 60, bos);
-        byte[] bytes = bos.toByteArray();
-        return "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP);
+        Bitmap scaled = bmp;
+        try {
+            int max = Math.max(bmp.getWidth(), bmp.getHeight());
+            if (max > 1280) {
+                float k = 1280f / max;
+                scaled = Bitmap.createScaledBitmap(bmp,
+                        Math.max(1, Math.round(bmp.getWidth() * k)),
+                        Math.max(1, Math.round(bmp.getHeight() * k)), true);
+            }
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            scaled.compress(Bitmap.CompressFormat.JPEG, 70, bos);
+            byte[] bytes = bos.toByteArray();
+            return "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP);
+        } finally {
+            if (scaled != bmp) scaled.recycle();
+            bmp.recycle();
+        }
     }
 
     public static class ScreenGrabService extends Service {
@@ -97,6 +110,12 @@ public final class ScreenGrab {
 
         @Override
         public IBinder onBind(Intent i) { return null; }
+
+        @Override
+        public void onDestroy() {
+            releaseProjection();
+            super.onDestroy();
+        }
 
         @Override
         public int onStartCommand(Intent intent, int flags, int startId) {
@@ -185,6 +204,13 @@ public final class ScreenGrab {
             if (reader != null) { try { reader.close(); } catch (Exception ignored) {} reader = null; }
         }
 
+        static void releaseProjection() {
+            MediaProjection p = projection;
+            projection = null;
+            if (p != null) try { p.stop(); } catch (Exception ignored) {}
+            releaseReader();
+        }
+
         static Bitmap take(Context ctx) {
             MediaProjection p = projection;
             if (p == null) return null;
@@ -217,6 +243,7 @@ public final class ScreenGrab {
                             full.copyPixelsFromBuffer(buf);
                             out[0] = Bitmap.createBitmap(full, 0, 0, reader1.getWidth(),
                                     reader1.getHeight());
+                            full.recycle();
                         }
                     } catch (Exception ignored) {
                     } finally {

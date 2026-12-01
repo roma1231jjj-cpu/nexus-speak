@@ -67,6 +67,15 @@ public class FloatingOrbsView extends View {
     }
 
     @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility == VISIBLE && attached) {
+            last = -1;
+            invalidate();
+        }
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
         // цикл postInvalidateOnAnimation останавливаем вместе с окном
         attached = false;
@@ -132,7 +141,7 @@ public class FloatingOrbsView extends View {
                 canvas.drawBitmap(o.logo, null, dst, logoPaint);
             }
         }
-        if (attached) postInvalidateOnAnimation();
+        if (attached && isShown()) postInvalidateOnAnimation();
     }
 
     /** обрезаем логотип в круг: квадратные плашки в фоне выглядели мусором */

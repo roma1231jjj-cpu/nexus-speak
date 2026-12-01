@@ -3,6 +3,7 @@ package com.local.aivoice;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.BroadcastReceiver.PendingResult;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.ContactsContract;
@@ -16,14 +17,26 @@ public class CallReceiver extends BroadcastReceiver {
         try {
             if (intent == null) return;
             String state = intent.getStringExtra(TelephonyManager.EXTRA_STATE);
+            String number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER);
             if (TelephonyManager.EXTRA_STATE_RINGING.equals(state)) {
-                String number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER);
-                String who = resolve(context, number);
-                Announcer.onCall(context, who);
-                AutoAnswer.onRinging(context);
+                // PhoneLookup and the contact whitelist query are disk I/O.
+                final PendingResult pr = goAsync();
+                new Thread(() -> {
+                    try {
+                        String who = resolve(context, number);
+                        Announcer.onCall(context, who);
+                        AutoAnswer.onRinging(context, number);
+                    } finally {
+                        pr.finish();
+                    }
+                }, "caller-lookup").start();
                 return;
             }
-            AutoAnswer.onIdleOrOffhook(context);
+            if (TelephonyManager.EXTRA_STATE_OFFHOOK.equals(state)) {
+                AutoAnswer.onOffhook(context);
+                return;
+            }
+            AutoAnswer.onIdle(context);
         } catch (Throwable ignored) {
         }
     }

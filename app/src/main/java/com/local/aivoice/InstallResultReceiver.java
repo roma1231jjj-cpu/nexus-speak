@@ -23,7 +23,17 @@ public class InstallResultReceiver extends BroadcastReceiver {
                     c.startActivity(confirm);
                 } catch (Throwable t) {
                     Log.crash(c, t);
+                    Toast.makeText(c, L.s("Не удалось открыть установщик: ") + t,
+                            Toast.LENGTH_LONG).show();
                 }
+            } else {
+                // Система попросила подтверждение, но не дала Intent. Без него
+                // установка не продолжится — честно сообщаем и убираем файл,
+                // чтобы «обновление» не висело вечно.
+                Log.crash(c, new IllegalStateException("STATUS_PENDING_USER_ACTION without EXTRA_INTENT"));
+                finishPending(c);
+                Toast.makeText(c, L.s("Установщик не передал окно подтверждения — попробуй скачать обновление ещё раз"),
+                        Toast.LENGTH_LONG).show();
             }
             return;
         }
@@ -42,6 +52,7 @@ public class InstallResultReceiver extends BroadcastReceiver {
 
     /** снимает ожидание установки и убирает скачанный файл, чтобы не занимать память */
     private static void finishPending(Context c) {
+        UpdateChecker.clearCache();
         try {
             String path = SettingsStore.p(c).getString(UpdateChecker.PENDING, "");
             SettingsStore.p(c).edit().remove(UpdateChecker.PENDING).commit();

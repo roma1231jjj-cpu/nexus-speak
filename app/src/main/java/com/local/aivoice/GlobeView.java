@@ -73,6 +73,15 @@ public class GlobeView extends View {
     }
 
     @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility == VISIBLE && attached) {
+            last = -1;
+            invalidate();
+        }
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
         // без этого цикл postInvalidateOnAnimation крутился и на скрытой вьюхе
         attached = false;
@@ -159,7 +168,7 @@ public class GlobeView extends View {
             }
         }
 
-        if (attached) postInvalidateOnAnimation();
+        if (attached && isShown()) postInvalidateOnAnimation();
     }
 
     private interface Shaper { void shape(float[] points); }

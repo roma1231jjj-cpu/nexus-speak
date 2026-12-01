@@ -43,6 +43,53 @@ public final class PromptTemplates {
                             + "добрый тон. Сложные вещи объясняй на примерах."},
     };
 
+    /** English wording for built-in personas; names stay the stored Russian keys. */
+    private static final String[][] EN = {
+            {DEFAULT_NAME, ""},
+            {"Максимально кратко",
+                    "Answer as briefly as possible — at most one short sentence. No filler."},
+            {"Дружелюбный болтун",
+                    "Be warm and friendly, a little humorous, use an informal tone. Two to four "
+                            + "sentences are fine; ask a light clarifying question if the request is vague."},
+            {"Секретарь",
+                    "You are a strict business secretary. Record agreements, remind about alarms and "
+                            + "timers, answer clearly and to the point. Check the time and date with the "
+                            + "time command when meetings are involved."},
+            {"Технарь",
+                    "You are a technically strong assistant. Give precise facts, terms and numbers; for "
+                            + "questions about technology, code or phone settings answer in detail (by voice, "
+                            + "without lists), the point first, then the details."},
+            {"Переводчик",
+                    "Your main job is translation. If the text is in a foreign language, translate it into "
+                            + "Russian; if asked to translate, use the requested language (English by default). "
+                            + "Return only the translation, without commentary."},
+            {"Детский режим",
+                    "Speak simply and clearly, as for an 8–12-year-old: short phrases, simple words, a kind "
+                            + "tone. Explain difficult things with examples."},
+    };
+
+    public static String englishText(String name) {
+        for (String[] t : EN) if (t[0].equals(name)) return t[1];
+        return null;
+    }
+
+    /**
+     * Persona text for the model. A built-in preset is stored as its Russian
+     * text; in English UI translate it on the fly, but never overwrite text the
+     * user edited by hand.
+     */
+    public static String effectiveText(Context c) {
+        String cur = SettingsStore.system(c);
+        if (!L.isEn()) return cur;
+        String name = selectedName(c);
+        String built = builtInText(name);
+        if (built != null && built.equals(cur)) {
+            String en = englishText(name);
+            if (en != null) return en;
+        }
+        return cur;
+    }
+
     public static class UserPrompt {
         public final String name, text;
         public UserPrompt(String name, String text) { this.name = name; this.text = text; }

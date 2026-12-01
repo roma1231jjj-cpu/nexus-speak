@@ -19,6 +19,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -41,6 +43,11 @@ public final class Backup {
     private static final String PUBLIC_NAME = "nexus-settings-backup.json";
     private static final String PICK_MIME = "*/*";
     private static final int MAX_BACKUP_BYTES = 8 * 1024 * 1024;
+    private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "backup-io");
+        t.setDaemon(true);
+        return t;
+    });
     /** ключи, которые нельзя выносить за пределы приложения */
     private static boolean secret(String k) {
         String l = k.toLowerCase(Locale.ROOT);
@@ -56,24 +63,45 @@ public final class Backup {
     }
 
     public static void save(Context c) {
-        try {
-            JSONObject all = new JSONObject();
-            JSONObject safe = new JSONObject();
-            for (Map.Entry<String, ?> e : SettingsStore.p(c).getAll().entrySet()) {
-                Object v = e.getValue();
-                Object val = (v instanceof Boolean || v instanceof Integer || v instanceof Long)
-                        ? v : String.valueOf(v);
-                all.put(e.getKey(), val);
-                if (!secret(e.getKey()) && !personal(e.getKey())) safe.put(e.getKey(), val);
+        final Context app = c.getApplicationContext();
+        // Serialising every preference on the UI thread made typing in
+        // Settings stutter. Build and write the whole snapshot on backup-io.
+        IO.execute(() -> {
+            try {
+                JSONObject all = new JSONObject();
+                JSONObject safe = new JSONObject();
+                for (Map.Entry<String, ?> e : SettingsStore.p(app).getAll().entrySet()) {
+                    String k = e.getKey();
+                    // Keystore blobs cannot be restored elsewhere, and plaintext keys
+                    // must never be written to a backup file. After a data wipe the
+                    // user simply re-enters the API key.
+                    if (k.endsWith("Enc") || "key".equals(k) || "ttsCloudKey".equals(k)) continue;
+                    Object v = e.getValue();
+                    Object val;
+                    if (v instanceof Boolean || v instanceof Integer || v instanceof Long) {
+                        val = v;
+                    } else if (v instanceof Float || v instanceof Double) {
+                        val = ((Number) v).doubleValue(); // JSON numbers, not strings
+                    } else {
+                        val = String.valueOf(v);
+                    }
+                    all.put(k, val);
+                    if (!secret(k) && !personal(k)) safe.put(k, val);
+                }
+                final String allJson = all.toString();
+                final String safeJson = safe.toString();
+                writePrivate(app, allJson, safeJson);
+            } catch (Throwable ignored) {
             }
-            // внутренняя копия (переживает обновление) — полная, она приватная
-            try (FileOutputStream fos = new FileOutputStream(new File(c.getFilesDir(), FILE))) {
-                fos.write(all.toString().getBytes(StandardCharsets.UTF_8));
-            }
-            // копия в «Загрузках» — без ключей и без личных данных
-            savePublic(c, safe.toString());
+        });
+    }
+
+    private static void writePrivate(Context c, String allJson, String safeJson) {
+        try (FileOutputStream fos = new FileOutputStream(new File(c.getFilesDir(), FILE))) {
+            fos.write(allJson.getBytes(StandardCharsets.UTF_8));
         } catch (Throwable ignored) {
         }
+        savePublic(c, safeJson);
     }
 
     private static void savePublic(Context c, String json) {
@@ -102,8 +130,13 @@ public final class Backup {
 
     /** восстанавливает настройки в фоне: файл и JSON не должны тормозить старт приложения */
     public static void restoreIfNeeded(final Context c) {
-        if (!needsRestore(c)) return;
-        new Thread(() -> restoreNow(c.getApplicationContext()), "backup-restore").start();
+        // Keystore decryption can be slow on first use; keep it off the main thread.
+        new Thread(() -> {
+            try {
+                if (needsRestore(c)) restoreNow(c.getApplicationContext());
+            } catch (Throwable ignored) {
+            }
+        }, "backup-restore").start();
     }
 
     private static boolean needsRestore(Context c) {
@@ -111,7 +144,7 @@ public final class Backup {
         // восстановление — только один раз за установку: иначе стёртый пользователем
         // ключ возвращался из копии при каждом запуске
         if (p.getBoolean("backupRestored", false)) return false;
-        return p.getString("url", "").isEmpty() && p.getString("key", "").isEmpty();
+        return p.getString("url", "").isEmpty() && SettingsStore.key(c).isEmpty();
     }
 
     /**
@@ -145,9 +178,39 @@ public final class Backup {
             }
             String saved = SettingsStore.p(c).getString("backupUri", "");
             if (saved != null && !saved.isEmpty()) {
-                restoreFrom(c, Uri.parse(saved));
+                try (InputStream in = c.getContentResolver().openInputStream(Uri.parse(saved))) {
+                    if (in != null && apply(c, parse(in)) > 0) return;
+                } catch (Throwable ignored) {
+                    // a stale SAF grant must not block the public copy below
+                }
+            }
+            // After a reinstall the private file is gone; the public copy in
+            // Downloads is the only automatic path back. It has no secrets, but
+            // restores provider/model/voice/theme settings.
+            Uri pub = findPublic(c);
+            if (pub != null) {
+                try (InputStream in = c.getContentResolver().openInputStream(pub)) {
+                    if (in != null) apply(c, parse(in));
+                }
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static Uri findPublic(Context c) {
+        if (Build.VERSION.SDK_INT < 29) return null;
+        try (android.database.Cursor cur = c.getContentResolver().query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                new String[]{MediaStore.MediaColumns._ID},
+                MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
+                        + MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?",
+                new String[]{PUBLIC_NAME, "Download/Nexus Speak%"},
+                MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
+            if (cur == null || !cur.moveToFirst()) return null;
+            return Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    String.valueOf(cur.getLong(0)));
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -230,11 +293,22 @@ public final class Backup {
             while (it.hasNext()) {
                 String k = it.next();
                 Object v = o.get(k);
+                if (("key".equals(k) || "ttsCloudKey".equals(k)) && v instanceof String) {
+                    SecretStore.put(c, k, (String) v);
+                    n++;
+                    continue;
+                }
                 if (v instanceof Boolean) e.putBoolean(k, (Boolean) v);
                 else if (v instanceof Integer) e.putInt(k, (Integer) v);
                 else if (v instanceof Long) e.putLong(k, (Long) v);
-                else if (v == JSONObject.NULL) continue;
-                else e.putString(k, String.valueOf(v));
+                else if (v instanceof Double || v instanceof Float) {
+                    e.putFloat(k, ((Number) v).floatValue());
+                } else if (v == JSONObject.NULL) continue;
+                else if (k.startsWith("spend_")) {
+                    // old backups stored float spend as a string; getFloat() would throw
+                    try { e.putFloat(k, Float.parseFloat(String.valueOf(v))); }
+                    catch (NumberFormatException ignored) { continue; }
+                } else e.putString(k, String.valueOf(v));
                 n++;
             }
             e.putBoolean("backupRestored", true);

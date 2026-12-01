@@ -6,6 +6,7 @@ import org.json.JSONObject;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import okhttp3.Call;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -13,6 +14,29 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 
 public class LlmClient {
+    /** Cancels the HTTP call and suppresses callbacks that arrive after barge-in. */
+    public static final class CancelToken {
+        private volatile boolean cancelled;
+        private volatile Call call;
+
+        public void cancel() {
+            cancelled = true;
+            Call c = call;
+            if (c != null) {
+                try { c.cancel(); } catch (Throwable ignored) {}
+            }
+        }
+
+        public boolean isCancelled() { return cancelled; }
+
+        private void attach(Call c) {
+            call = c;
+            if (cancelled) {
+                try { c.cancel(); } catch (Throwable ignored) {}
+            }
+        }
+    }
+
     /** usage + model of the last completed call; taken once by CostTracker */
     public static final class Usage {
         public final String model;
@@ -34,8 +58,8 @@ public class LlmClient {
         return LAST_USAGE.getAndSet(null);
     }
 
-    private static void publishUsage(String model, int prompt, int completion) {
-        LAST_USAGE.set(new Usage(model, prompt, completion));
+    private static void publishUsage(Usage usage) {
+        LAST_USAGE.set(usage);
     }
 
     private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
@@ -45,24 +69,51 @@ public class LlmClient {
 
     public interface Callback {
         void onResult(String text, String error);
+        /** Usage of this exact call, delivered before onResult. */
+        default void onUsage(Usage usage) {}
     }
 
     /** streaming callback: partial text arrives as it is generated */
     public interface StreamCb {
         void onDelta(String chunk);
         void onDone(String fullText, String error);
+        /** Usage of this exact call; may arrive more than once, last one wins. */
+        default void onUsage(Usage usage) {}
     }
 
     /** messages: [role, content] pairs, oldest first; sends as-is (system added separately) */
     public static void chat(String url, String key, String model, String systemPrompt,
                             List<String[]> messages, Callback cb) {
-        doChat(url, key, model, systemPrompt, messages, null, cb);
+        doChat(url, key, model, systemPrompt, messages, null, cb, null);
+    }
+
+    public static void chat(String url, String key, String model, String systemPrompt,
+                            List<String[]> messages, Callback cb, CancelToken token) {
+        doChat(url, key, model, systemPrompt, messages, null, guard(cb, token), token);
     }
 
     /** vision: last user message content should be plain text; imageDataUrl optional */
     public static void chatVision(String url, String key, String model, String systemPrompt,
                                   List<String[]> messages, String imageDataUrl, Callback cb) {
-        doChat(url, key, model, systemPrompt, messages, imageDataUrl, cb);
+        doChat(url, key, model, systemPrompt, messages, imageDataUrl, cb, null);
+    }
+
+    public static void chatVision(String url, String key, String model, String systemPrompt,
+                                  List<String[]> messages, String imageDataUrl, Callback cb,
+                                  CancelToken token) {
+        doChat(url, key, model, systemPrompt, messages, imageDataUrl, guard(cb, token), token);
+    }
+
+    private static Callback guard(Callback cb, CancelToken token) {
+        if (token == null) return cb;
+        return new Callback() {
+            @Override public void onResult(String text, String error) {
+                if (!token.isCancelled()) cb.onResult(text, error);
+            }
+            @Override public void onUsage(Usage usage) {
+                if (!token.isCancelled()) cb.onUsage(usage);
+            }
+        };
     }
 
     /**
@@ -76,15 +127,20 @@ public class LlmClient {
     public static String insecureUrl(String url) {
         String raw = url == null ? "" : url.trim();
         if (raw.isEmpty()) return null;
-        if (!raw.regionMatches(true, 0, "http://", 0, 7)) return null;
+        String scheme;
         String host;
         String authority;
         try {
             java.net.URI uri = new java.net.URI(raw);
+            scheme = uri.getScheme();
             authority = uri.getRawAuthority();
             host = uri.getHost();
         } catch (Exception e) {
             return L.s("Адрес провайдера выглядит битым — нужен вид https://host/api/v1");
+        }
+        if (scheme == null || !(scheme.equalsIgnoreCase("http")
+                || scheme.equalsIgnoreCase("https"))) {
+            return L.s("Адрес провайдера должен начинаться с https:// или http://");
         }
         if (host == null || host.isEmpty()) {
             return L.s("В адресе не выделяется хост — нужен вид https://host/api/v1");
@@ -92,6 +148,8 @@ public class LlmClient {
         if (authority != null && authority.contains("@")) {
             return L.s("В адресе есть логин или пароль (…@host) — такие адреса не принимаю.");
         }
+        // https защищает канал до любого хоста; дальше проверяем только http.
+        if (scheme.equalsIgnoreCase("https")) return null;
         host = host.toLowerCase(java.util.Locale.ROOT);
         if (host.equals("localhost") || host.endsWith(".local")
                 || host.equals("::1") || host.equals("0:0:0:0:0:0:0:1")) return null;
@@ -109,6 +167,36 @@ public class LlmClient {
         }
         return L.s("Адрес без шифрования (http://) разрешён только для локальной сети. "
                 + "Для интернета нужен https://");
+    }
+
+    private static int safeSize(List<String[]> messages) {
+        return messages == null ? 0 : messages.size();
+    }
+
+    /** Some providers send content:null or an array of text parts instead of a string. */
+    private static String messageText(JSONObject message) {
+        if (message == null) return "";
+        Object raw = message.opt("content");
+        if (raw instanceof String) return (String) raw;
+        if (raw instanceof JSONArray) {
+            StringBuilder sb = new StringBuilder();
+            JSONArray parts = (JSONArray) raw;
+            for (int i = 0; i < parts.length(); i++) {
+                Object p = parts.opt(i);
+                if (p instanceof String) {
+                    if (sb.length() > 0) sb.append('\n');
+                    sb.append((String) p);
+                } else if (p instanceof JSONObject) {
+                    String t = ((JSONObject) p).optString("text", "");
+                    if (!t.isEmpty()) {
+                        if (sb.length() > 0) sb.append('\n');
+                        sb.append(t);
+                    }
+                }
+            }
+            return sb.toString();
+        }
+        return "";
     }
 
     /** понятная ошибка вместо «HTTP 401» когда провайдер вообще не настроен */
@@ -152,12 +240,14 @@ public class LlmClient {
     }
 
     private static void doChat(String url, String key, String model, String systemPrompt,
-                               List<String[]> messages, String imageDataUrl, Callback cb) {
+                               List<String[]> messages, String imageDataUrl, Callback cb,
+                               CancelToken token) {
         final String fUrl = url == null ? "" : url.trim();
         final String fKey = key == null ? "" : key.trim();
         final String fModel = model == null ? "" : model.trim();
         new Thread(() -> {
             try {
+                if (token != null && token.isCancelled()) return;
                 String bad = insecureUrl(fUrl);
                 if (bad != null) { post(cb, null, bad); return; }
                 JSONObject body = new JSONObject();
@@ -167,17 +257,20 @@ public class LlmClient {
                 if (systemPrompt != null && !systemPrompt.trim().isEmpty()) {
                     msgs.put(new JSONObject().put("role", "system").put("content", systemPrompt));
                 }
-                for (int mi = 0; mi < messages.size(); mi++) {
+                for (int mi = 0; mi < safeSize(messages); mi++) {
                     String[] m = messages.get(mi);
-                    if (imageDataUrl != null && "user".equals(m[0]) && mi == messages.size() - 1) {
+                    if (m == null || m.length < 2) continue;
+                    String role = m[0] == null || m[0].trim().isEmpty() ? "user" : m[0];
+                    String text = m[1] == null ? "" : m[1];
+                    if (imageDataUrl != null && "user".equals(role) && mi == safeSize(messages) - 1) {
                         JSONArray content = new JSONArray();
                         content.put(new JSONObject()
                                 .put("type", "image_url")
                                 .put("image_url", new JSONObject().put("url", imageDataUrl)));
-                        content.put(new JSONObject().put("type", "text").put("text", m[1]));
+                        content.put(new JSONObject().put("type", "text").put("text", text));
                         msgs.put(new JSONObject().put("role", "user").put("content", content));
                     } else {
-                        msgs.put(new JSONObject().put("role", m[0]).put("content", m[1]));
+                        msgs.put(new JSONObject().put("role", role).put("content", text));
                     }
                 }
                 body.put("messages", msgs);
@@ -189,7 +282,9 @@ public class LlmClient {
                                 MediaType.parse("application/json; charset=utf-8")))
                         .build();
 
-                try (Response resp = CLIENT.newCall(req).execute()) {
+                Call call = CLIENT.newCall(req);
+                if (token != null) token.attach(call);
+                try (Response resp = call.execute()) {
                     if (!resp.isSuccessful()) {
                         String detail = "";
                         try {
@@ -206,14 +301,21 @@ public class LlmClient {
                     }
                     String json = resp.body() != null ? resp.body().string() : "";
                     JSONObject root = new JSONObject(json);
-                    String content = root.getJSONArray("choices")
-                            .getJSONObject(0).getJSONObject("message")
-                            .getString("content");
+                    JSONArray choices = root.optJSONArray("choices");
+                    if (choices == null || choices.length() == 0) {
+                        post(cb, null, "Провайдер вернул ответ без choices — проверь адрес и модель.");
+                        return;
+                    }
+                    JSONObject msg = choices.optJSONObject(0) == null ? null
+                            : choices.optJSONObject(0).optJSONObject("message");
+                    String content = messageText(msg);
                     try {
                         JSONObject u = root.optJSONObject("usage");
                         if (u != null) {
-                            publishUsage(fModel, u.optInt("prompt_tokens", -1),
+                            Usage usage = new Usage(fModel, u.optInt("prompt_tokens", -1),
                                     u.optInt("completion_tokens", -1));
+                            publishUsage(usage);
+                            cb.onUsage(usage);
                         }
                     } catch (Exception ignored) {
                     }
@@ -231,23 +333,52 @@ public class LlmClient {
      */
     public static void chatStream(String url, String key, String model, String systemPrompt,
                                   List<String[]> messages, StreamCb cb) {
-        streamOnce(url, key, model, systemPrompt, messages, null, cb, false);
+        chatStream(url, key, model, systemPrompt, messages, cb, null);
+    }
+
+    public static void chatStream(String url, String key, String model, String systemPrompt,
+                                  List<String[]> messages, StreamCb cb, CancelToken token) {
+        streamOnce(url, key, model, systemPrompt, messages, null, guard(cb, token), token);
     }
 
     public static void chatStreamVision(String url, String key, String model, String systemPrompt,
                                         List<String[]> messages, String imageDataUrl, StreamCb cb) {
-        streamOnce(url, key, model, systemPrompt, messages, imageDataUrl, cb, false);
+        chatStreamVision(url, key, model, systemPrompt, messages, imageDataUrl, cb, null);
     }
 
+    public static void chatStreamVision(String url, String key, String model, String systemPrompt,
+                                        List<String[]> messages, String imageDataUrl, StreamCb cb,
+                                        CancelToken token) {
+        streamOnce(url, key, model, systemPrompt, messages, imageDataUrl, guard(cb, token), token);
+    }
+
+    private static StreamCb guard(StreamCb cb, CancelToken token) {
+        if (token == null) return cb;
+        return new StreamCb() {
+            @Override public void onDelta(String chunk) {
+                if (!token.isCancelled()) cb.onDelta(chunk);
+            }
+            @Override public void onDone(String fullText, String error) {
+                if (!token.isCancelled()) cb.onDone(fullText, error);
+            }
+            @Override public void onUsage(Usage usage) {
+                if (!token.isCancelled()) cb.onUsage(usage);
+            }
+        };
+    }
+
+    /** One streaming attempt. The retry flag is internal: only a failed SSE handshake
+     *  is retried non-streaming, and never after text has already been delivered. */
     private static void streamOnce(String url, String key, String model, String systemPrompt,
                                    List<String[]> messages, String imageDataUrl, StreamCb cb,
-                                   boolean retried) {
+                                   CancelToken token) {
         final String fUrl = url == null ? "" : url.trim();
         final String fKey = key == null ? "" : key.trim();
         final String fModel = model == null ? "" : model.trim();
         new Thread(() -> {
             StringBuilder full = new StringBuilder();
             try {
+                if (token != null && token.isCancelled()) return;
                 String bad = insecureUrl(fUrl);
                 if (bad != null) { postStream(cb, null, bad); return; }
                 JSONObject body = new JSONObject();
@@ -259,16 +390,19 @@ public class LlmClient {
                 if (systemPrompt != null && !systemPrompt.trim().isEmpty()) {
                     msgs.put(new JSONObject().put("role", "system").put("content", systemPrompt));
                 }
-                for (int mi = 0; mi < messages.size(); mi++) {
+                for (int mi = 0; mi < safeSize(messages); mi++) {
                     String[] m = messages.get(mi);
-                    if (imageDataUrl != null && "user".equals(m[0]) && mi == messages.size() - 1) {
+                    if (m == null || m.length < 2) continue;
+                    String role = m[0] == null || m[0].trim().isEmpty() ? "user" : m[0];
+                    String text = m[1] == null ? "" : m[1];
+                    if (imageDataUrl != null && "user".equals(role) && mi == safeSize(messages) - 1) {
                         JSONArray content = new JSONArray();
                         content.put(new JSONObject().put("type", "image_url")
                                 .put("image_url", new JSONObject().put("url", imageDataUrl)));
-                        content.put(new JSONObject().put("type", "text").put("text", m[1]));
+                        content.put(new JSONObject().put("type", "text").put("text", text));
                         msgs.put(new JSONObject().put("role", "user").put("content", content));
                     } else {
-                        msgs.put(new JSONObject().put("role", m[0]).put("content", m[1]));
+                        msgs.put(new JSONObject().put("role", role).put("content", text));
                     }
                 }
                 body.put("messages", msgs);
@@ -281,16 +415,18 @@ public class LlmClient {
                                 MediaType.parse("application/json; charset=utf-8")))
                         .build();
 
-                try (Response resp = CLIENT.newCall(req).execute()) {
+                Call call = CLIENT.newCall(req);
+                if (token != null) token.attach(call);
+                try (Response resp = call.execute()) {
                     if (!resp.isSuccessful() || resp.body() == null) {
                         String err = "HTTP " + resp.code();
                         if (resp.body() != null) err += ": " + abbrev(resp.body().string());
-                        if (!retried && sseFallbackAllowed(resp.code())) {
+                        if (sseFallbackAllowed(resp.code())) {
                             // Провайдер не умеет SSE — только такой отказ
                             // оправдывает второй запрос. На 401/403/429/5xx и
                             // таймаутах повтор только удваивал расход.
-                            chat(url, key, model, systemPrompt, messages, (t, e2) ->
-                                    postStream(cb, t, e2));
+                            chat(url, key, model, systemPrompt, messages,
+                                    (t, e2) -> postStream(cb, t, e2), token);
                             return;
                         }
                         postStream(cb, null, abbrev(err));
@@ -302,6 +438,7 @@ public class LlmClient {
                     String line;
                     boolean sawEvent = false;
                     while ((line = r.readLine()) != null) {
+                        if (token != null && token.isCancelled()) return;
                         line = line.trim();
                         if (!line.startsWith("data:")) continue;
                         sawEvent = true;
@@ -311,8 +448,10 @@ public class LlmClient {
                             JSONObject o = new JSONObject(data);
                             JSONObject u = o.optJSONObject("usage");
                             if (u != null) {
-                                publishUsage(fModel, u.optInt("prompt_tokens", -1),
+                                Usage usage = new Usage(fModel, u.optInt("prompt_tokens", -1),
                                         u.optInt("completion_tokens", -1));
+                                publishUsage(usage);
+                                cb.onUsage(usage);
                             }
                             JSONArray ch = o.optJSONArray("choices");
                             if (ch == null || ch.length() == 0) continue;
@@ -331,11 +470,11 @@ public class LlmClient {
                     }
                     String out = full.toString().trim();
                     if (out.isEmpty()) {
-                        if (!retried && !sawEvent) {
+                        if (!sawEvent) {
                             // Совсем не потоковый ответ (провайдер вернул JSON
                             // вместо SSE) — один обычный запрос вместо тишины.
-                            chat(url, key, model, systemPrompt, messages, (t, e2) ->
-                                    postStream(cb, t, e2));
+                            chat(url, key, model, systemPrompt, messages,
+                                    (t, e2) -> postStream(cb, t, e2), token);
                             return;
                         }
                         postStream(cb, null, "пустой потоковый ответ");
@@ -345,8 +484,11 @@ public class LlmClient {
                 }
             } catch (org.json.JSONException e) {
                 // Битая разметка ответа: провайдер ответил не тем, чем обещал.
-                if (!retried) {
-                    chat(url, key, model, systemPrompt, messages, (t, e2) -> postStream(cb, t, e2));
+                // Если часть текста уже ушла в озвучку, второй запрос дал бы
+                // дубль — сообщаем об ошибке, не переспрашивая модель.
+                if (full.length() == 0) {
+                    chat(url, key, model, systemPrompt, messages,
+                            (t, e2) -> postStream(cb, t, e2), token);
                 } else {
                     postStream(cb, null, abbrev(String.valueOf(e)));
                 }

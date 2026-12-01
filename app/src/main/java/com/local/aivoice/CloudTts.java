@@ -94,14 +94,17 @@ public class CloudTts {
         return System.currentTimeMillis() < cloudBlockedUntil;
     }
 
+    /** One client for all players: pools and thread pools are reused. */
+    private static final OkHttpClient HTTP = new OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .build();
+
     private final Context ctx;
     private final Listener listener;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final LinkedList<String> queue = new LinkedList<>();
-    private final OkHttpClient http = new OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(45, TimeUnit.SECONDS)
-            .build();
+    private final OkHttpClient http = HTTP;
 
     private Thread worker;
     private volatile boolean cancelled = false;
@@ -134,7 +137,7 @@ public class CloudTts {
         // сервис уже дважды подряд молчал — сразу системный голос, без ожидания
         if (blocked()) return false;
         if (EDGE.equals(p) || FREE.equals(p)) return true;   // ключ не нужен
-        return !SettingsStore.p(c).getString("ttsCloudKey", "").trim().isEmpty();
+        return !SecretStore.get(c, "ttsCloudKey").trim().isEmpty();
     }
 
     public static String defaultVoice(Context c) {
@@ -241,7 +244,7 @@ public class CloudTts {
 
     private byte[] synth(String text) throws Exception {
         String provider = provider(ctx);
-        String key = SettingsStore.p(ctx).getString("ttsCloudKey", "").trim();
+        String key = SecretStore.get(ctx, "ttsCloudKey").trim();
         String voice = voice(ctx);
         int rate = SettingsStore.ttsRate(ctx);
         float speed = Math.max(0.6f, Math.min(1.4f, rate / 100f));

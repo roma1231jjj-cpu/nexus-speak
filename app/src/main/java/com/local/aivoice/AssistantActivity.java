@@ -75,6 +75,9 @@ public class AssistantActivity extends AppCompatActivity {
     /** когда ответ начал звучать: защита от «позднего» onTtsDone прошлого ответа */
     private long answerStartedAt = 0;
     private Runnable ttsGuard;
+    /** in-flight LLM request: barge-in cancels the socket instead of letting it run */
+    private volatile LlmClient.CancelToken pendingRequest;
+    private int requestSeq = 0;
 
     @SuppressLint("MissingPermission")
     @Override
@@ -139,8 +142,7 @@ public class AssistantActivity extends AppCompatActivity {
             finish();
             return;
         }
-        String coldPre = getIntent() != null
-                ? getIntent().getStringExtra(WakeService.EXTRA_TEXT) : null;
+        String coldPre = trustedPrequery(getIntent());
         if (coldPre != null && !coldPre.trim().isEmpty()
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 == PackageManager.PERMISSION_GRANTED) {
@@ -183,6 +185,14 @@ public class AssistantActivity extends AppCompatActivity {
      * любое приложение. Текст запроса и сам запуск принимаем только от системы
      * (ASSIST, VOICE_COMMAND) или от себя — по секретному токену.
      */
+    /** EXTRA_TEXT is accepted only from our own process with the secret token. */
+    private String trustedPrequery(Intent intent) {
+        if (intent == null) return null;
+        String token = intent.getStringExtra(EXTRA_TOKEN);
+        if (token == null || !token.equals(SettingsStore.internalToken(this))) return null;
+        return intent.getStringExtra(WakeService.EXTRA_TEXT);
+    }
+
     private boolean trustedLaunch(Intent intent) {
         if (intent == null) return true;
         String token = intent.getStringExtra(EXTRA_TOKEN);
@@ -196,8 +206,7 @@ public class AssistantActivity extends AppCompatActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        String pre = trustedLaunch(intent) && intent != null
-                ? intent.getStringExtra(WakeService.EXTRA_TEXT) : null;
+        String pre = trustedPrequery(intent);
         if (pre != null && !pre.trim().isEmpty()) {
             stopRecognizer();
             paused = false;
@@ -233,9 +242,15 @@ public class AssistantActivity extends AppCompatActivity {
             String problem = tts.problem();
             if (problem == null) return;
             hint.setVisibility(View.VISIBLE);
-            hint.setText("no_ru".equals(problem)
-                    ? L.s("В телефоне нет русского голоса. Нажми сюда — открою настройки синтеза речи")
-                    : L.s("В телефоне нет озвучки. Нажми — предложу установить «Речевые службы Google»"));
+            if ("cloud".equals(problem)) {
+                // Cloud failure falls back to the system voice; saying "no
+                // voice at all" here was simply untrue.
+                hint.setText(L.s("Облачная озвучка не ответила — говорю системным голосом. Нажми, чтобы открыть настройки."));
+            } else if ("no_ru".equals(problem)) {
+                hint.setText(L.s("В телефоне нет русского голоса. Нажми сюда — открою настройки синтеза речи"));
+            } else {
+                hint.setText(L.s("В телефоне нет озвучки. Нажми — предложу установить «Речевые службы Google»"));
+            }
             hint.setOnClickListener(v -> {
                 try {
                     startActivity(new android.content.Intent("com.android.settings.TTS_SETTINGS"));
@@ -517,6 +532,10 @@ public class AssistantActivity extends AppCompatActivity {
     private volatile boolean starting = false;
     private int busyRetries = 0;
     private Runnable restartSoon;
+    /** Не даём «старту» распознавателя навсегда запереть микрофон. */
+    private final Runnable startRetry = () -> {
+        if (loopActive && !paused && !busy) listenOnce();
+    };
     private volatile long lastSignalAt = 0;
     private volatile long stoppedAt = 0;
     private volatile int lastError = 0;
@@ -528,7 +547,13 @@ public class AssistantActivity extends AppCompatActivity {
             // «старт» без ответа движка (нет службы распознавания, занятый микрофон)
             // раньше запирал панель навсегда — теперь через 6 секунд пробуем снова
             long waited = android.os.SystemClock.uptimeMillis() - startedListeningAt;
-            if (waited < 6000) return;
+            if (waited < 6000) {
+                // Раньше здесь просто возвращались: если движок не присылал ни
+                // onReadyForSpeech, ни ошибку, панель навсегда оставалась «Слушаю».
+                main.removeCallbacks(startRetry);
+                main.postDelayed(startRetry, 6000 - waited);
+                return;
+            }
             starting = false;
         }
         // Google отпускает микрофон не мгновенно: сразу после destroy
@@ -650,6 +675,9 @@ public class AssistantActivity extends AppCompatActivity {
         @Override public void onBeginningOfSpeech() {
             starting = false;
             spokeSinceAnswer = true;
+            // Barge-in: the user started a new phrase while an answer was still
+            // being generated. Stop the HTTP request, not just the speaker.
+            if (busy && pendingRequest != null) cancelPendingRequest();
             googleFailStreak = 0;
             lastSignalAt = android.os.SystemClock.uptimeMillis();
             setStatus(L.s("Говори…"), false);
@@ -753,6 +781,28 @@ public class AssistantActivity extends AppCompatActivity {
 
     // ------------------------------------------------------------- handling
 
+    private void cancelPendingRequest() {
+        LlmClient.CancelToken t = pendingRequest;
+        pendingRequest = null;
+        if (t != null) t.cancel();
+        requestSeq++;
+        // no callback will arrive for a cancelled request; release the busy flag
+        // so the mic and announcements are not blocked forever
+        busy = false;
+        busyNow = false;
+        stopThinkingDots();
+    }
+
+    private boolean isStopCommand(String cmd) {
+        return cmd.matches("(стоп|отмена|закройся|хватит|до свидания|stop|cancel|quit|goodbye)"
+                + "( пожалуйста| please| ну| уже)?");
+    }
+
+    private boolean isPauseCommand(String cmd) {
+        return cmd.matches("(пауза|подожди|помолчи|pause|wait|be quiet)"
+                + "( пожалуйста| please| немного| секунду)?");
+    }
+
     private void handleRecognized(String text) {
         String low = text.toLowerCase(new java.util.Locale("ru", "RU"));
         // «нексус ...» пришло из wake-службы — убираем обращение
@@ -772,14 +822,25 @@ public class AssistantActivity extends AppCompatActivity {
                 || cmd.equals("clear history");
         if (clearChat) {
             appendTranscript(L.s("Вы: "), text);
+            cancelPendingRequest();
+            stopSay();
+            answerSpeaking = false;
+            afterAnswer = false;
+            if (ttsGuard != null) main.removeCallbacks(ttsGuard);
             ConversationStore.clear(this);
             appendTranscript(L.s("Нексус: "), L.s("Начинаю с чистого листа."));
             say(L.s("Начинаю с чистого листа"));
             return;
         }
-        if (low.equals("пауза") || low.equals("подожди") || low.equals("помолчи")
-                || low.equals("pause") || low.equals("wait") || low.equals("be quiet")) {
+        if (isPauseCommand(cmd)) {
             appendTranscript(L.s("Вы: "), text);
+            // «Пауза» должна останавливать и текущий ответ: иначе микрофон
+            // выключен, а динамик продолжает говорить, и статус врёт.
+            cancelPendingRequest();
+            stopSay();
+            answerSpeaking = false;
+            afterAnswer = false;
+            if (ttsGuard != null) main.removeCallbacks(ttsGuard);
             paused = true;
             stopRecognizer();
             setStatus(L.s("Пауза"), true);
@@ -787,9 +848,13 @@ public class AssistantActivity extends AppCompatActivity {
             updateMicButton();
             return;
         }
-        if (low.equals("стоп") || low.equals("отмена") || low.equals("закройся")
-                || low.equals("хватит") || low.equals("до свидания")) {
+        if (isStopCommand(cmd)) {
             appendTranscript(L.s("Вы: "), text);
+            cancelPendingRequest();
+            stopSay();
+            answerSpeaking = false;
+            afterAnswer = false;
+            if (ttsGuard != null) main.removeCallbacks(ttsGuard);
             say(L.s("Закрываюсь"));
             loopActive = false;
             stopRecognizer();
@@ -813,10 +878,14 @@ public class AssistantActivity extends AppCompatActivity {
         final boolean[] spokeAnything = {false};
         final boolean[] aborted = {false};
 
+        cancelPendingRequest();
+        final int req = ++requestSeq;
+        final LlmClient.CancelToken token = new LlmClient.CancelToken();
+        pendingRequest = token;
         AssistantEngine.processStream(this, userText, ConversationStore.get(this),
                 new AssistantEngine.StreamCb() {
             @Override public void onDelta(String delta) {
-                if (!loopActive || aborted[0]) return;
+                if (!loopActive || aborted[0] || req != requestSeq || token.isCancelled()) return;
                 streamed.append(delta);
                 // начинаем говорить, как только набралась первая фраза
                 int cut = lastSentenceEnd(streamed, spokenUpTo[0]);
@@ -844,7 +913,15 @@ public class AssistantActivity extends AppCompatActivity {
             }
 
             @Override public void onAbort() {
+                if (req != requestSeq) return;
                 aborted[0] = true;
+                token.cancel();
+                if (pendingRequest == token) pendingRequest = null;
+                busy = false;
+                busyNow = false;
+                stopThinkingDots();
+                setStatus(L.s("Готово"), true);
+                updateMicButton();
                 streamed.setLength(0);
                 spokenUpTo[0] = 0;
                 if (spokeAnything[0]) stopSay();
@@ -853,9 +930,20 @@ public class AssistantActivity extends AppCompatActivity {
             }
 
             @Override public void onDone(String finalText, String error) {
+                if (req != requestSeq || token.isCancelled()) return;
+                if (pendingRequest == token) pendingRequest = null;
                 busy = false;
                 busyNow = false;
                 stopThinkingDots();
+                boolean ok = error == null && finalText != null && !finalText.trim().isEmpty();
+                // Save the turn even if the panel is closing: the answer must
+                // not disappear from history when !loopActive is already true.
+                // A failure is saved as an assistant turn too, so the next
+                // request does not see two user messages in a row.
+                ConversationStore.add(AssistantActivity.this, "user", userText);
+                ConversationStore.add(AssistantActivity.this, "assistant",
+                        ok ? finalText : L.s("Ошибка: ")
+                                + (error == null ? L.s("Пустой ответ модели") : error));
                 if (!loopActive) return;
                 if (error != null || finalText == null || finalText.trim().isEmpty()) {
                     String msg = error == null ? L.s("Пустой ответ модели") : error;
@@ -869,8 +957,6 @@ public class AssistantActivity extends AppCompatActivity {
                     updateMicButton();
                     return;
                 }
-                ConversationStore.add(AssistantActivity.this, "user", userText);
-                ConversationStore.add(AssistantActivity.this, "assistant", finalText);
                 appendTranscript(L.s("Нексус: "), finalText);
                 setStatus(L.s("Говорю…"), true);
                 setHint(null);
@@ -956,6 +1042,13 @@ public class AssistantActivity extends AppCompatActivity {
 
     private void onTtsDone() {
         if (!loopActive) return;
+        // Короткая первая фраза может закончиться раньше, чем придёт остаток
+        // ответа. Не включаем микрофон, пока запрос ещё жив: иначе человек
+        // говорит в тишину, а пришедший текст начинает спорить с ним.
+        if (busy && pendingRequest != null && !pendingRequest.isCancelled()) {
+            armTtsGuard(3000);
+            return;
+        }
         // защита от двойного вызова: движок присылает onDone, страховочный
         // таймер — ещё раз; второй вызов включал микрофон посреди нового ответа
         if (afterAnswer) return;
@@ -1035,6 +1128,7 @@ public class AssistantActivity extends AppCompatActivity {
 
     private void stopRecognizer() {
         main.removeCallbacks(stallWatch);
+        main.removeCallbacks(startRetry);
         stallWatch = null;
         stoppedAt = android.os.SystemClock.uptimeMillis();
         if (recognizer != null) {

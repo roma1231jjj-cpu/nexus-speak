@@ -32,6 +32,15 @@ public class PulseView extends View {
     }
 
     @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility == VISIBLE && attached) {
+            start = -1;
+            invalidate();
+        }
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
         // цикл postInvalidateOnAnimation не должен жить дольше окна
         attached = false;
@@ -57,6 +66,6 @@ public class PulseView extends View {
         paint.setAlpha(active ? 200 : 80);
         paint.setStyle(Paint.Style.FILL);
         canvas.drawCircle(cx, cy, base * 0.42f, paint);
-        if (attached) postInvalidateOnAnimation();
+        if (attached && isShown()) postInvalidateOnAnimation();
     }
 }

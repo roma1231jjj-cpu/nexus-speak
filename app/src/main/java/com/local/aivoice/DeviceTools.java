@@ -31,6 +31,13 @@ public final class DeviceTools {
                 return "Не удалось получить геопозицию: " + t;
             }
         }
+        // The contacts provider is disk I/O; never run it on the UI thread.
+        if ("contacts".equals(action)) return contacts(ctx);
+        // PackageManager enumeration and label loading are also disk I/O.
+        if ("open_app".equals(action)) return openApp(ctx, args);
+        // Resolving a contact is a provider query; do it before posting to main.
+        if ("call".equals(action) || "phone".equals(action)) return call(ctx, args);
+        if ("sms".equals(action)) return sms(ctx, args);
         final String[] result = new String[1];
         CountDownLatch latch = new CountDownLatch(1);
         new Handler(Looper.getMainLooper()).post(() -> {
@@ -165,33 +172,6 @@ public final class DeviceTools {
                     return "Не смог открыть SMS: " + e;
                 }
             }
-            case "open_app": {
-                String name = args != null
-                        ? args.optString("name", "").trim().toLowerCase(java.util.Locale.ROOT)
-                        : "";
-                // Пустое имя раньше совпадало с первым приложением в списке
-                // (label.contains("") == true) и открывало что попало.
-                if (name.length() < 2) return "Не указано приложение.";
-                PackageManager pm = ctx.getPackageManager();
-                Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-                for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(main, 0)) {
-                    String label = ri.loadLabel(pm).toString().toLowerCase(java.util.Locale.ROOT);
-                    // Короткие имена («вк», «vk») ищем только точно: иначе
-                    // «ка» открывала «Камеру», а «ми» — «Микрофон».
-                    boolean hit = label.equals(name)
-                            || (name.length() >= 3 && label.startsWith(name))
-                            || (label.length() >= 3 && name.startsWith(label))
-                            || (" " + label + " ").contains(" " + name + " ");
-                    if (!hit) continue;
-                    Intent i = pm.getLaunchIntentForPackage(ri.activityInfo.packageName);
-                    if (i != null) {
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        ctx.startActivity(i);
-                        return "Открываю " + ri.loadLabel(pm) + ".";
-                    }
-                }
-                return "Не нашёл приложение «" + name + "».";
-            }
             case "open_url": {
                 String url = args != null ? args.optString("url", "").trim() : "";
                 if (url.isEmpty()) return "Не указан адрес.";
@@ -290,36 +270,137 @@ public final class DeviceTools {
                     return "Не смог запустить таймер: " + e;
                 }
             }
-            case "contacts": {
-                StringBuilder sb = new StringBuilder();
-                try (Cursor c = ctx.getContentResolver().query(
-                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                        new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-                                ContactsContract.CommonDataKinds.Phone.NUMBER},
-                        null, null, null)) {
-                    int n = 0;
-                    while (c != null && c.moveToNext() && n < 30) {
-                        sb.append(c.getString(0)).append(" — ").append(c.getString(1)).append("\n");
-                        n++;
-                    }
-                }
-                return sb.length() > 0 ? sb.toString() : "Телефонная книга пуста или нет доступа.";
-            }
             default:
                 return "Неизвестное действие: " + action;
             }
     }
 
+    private static String call(Context ctx, org.json.JSONObject args) {
+        String who = args != null ? args.optString("who", args.optString("to", "")) : "";
+        String number = resolveContact(ctx, who);
+        if (number == null && who.matches(".*\\d.*")) number = who.replaceAll("[^+0-9*#]", "");
+        if (number == null || number.isEmpty()) return "Не нашёл контакт «" + who + "» в телефонной книге.";
+        // Никогда не звоним сами: только звонилка с готовым номером.
+        Intent i = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            ctx.startActivity(i);
+            return "Открыл звонилку: " + who + " (" + number
+                    + "). Нажми вызов, чтобы позвонить — сам я не звоню.";
+        } catch (Exception e) {
+            return "Не смог открыть звонилку: " + e;
+        }
+    }
+
+    private static String sms(Context ctx, org.json.JSONObject args) {
+        String to = args != null ? args.optString("to", "") : "";
+        String text = args != null ? args.optString("text", "") : "";
+        String number = resolveContact(ctx, to);
+        if (number == null) number = to.replaceAll("[^+0-9]", "");
+        if (number.isEmpty()) return "Не понял, кому отправить сообщение.";
+        if (text.trim().isEmpty()) return "Текст сообщения пустой — скажи, что написать.";
+        Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + number));
+        i.putExtra("sms_body", text);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            ctx.startActivity(i);
+            return "Открыл SMS для " + number + " с готовым текстом — проверь и отправь сам.";
+        } catch (Exception e) {
+            return "Не смог открыть SMS: " + e;
+        }
+    }
+
+    private static String openApp(Context ctx, org.json.JSONObject args) {
+        String name = args != null
+                ? args.optString("name", "").trim().toLowerCase(java.util.Locale.ROOT)
+                : "";
+        if (name.length() < 2) return "Не указано приложение.";
+        PackageManager pm = ctx.getPackageManager();
+        Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        android.content.pm.ResolveInfo best = null;
+        String bestLabel = null;
+        int bestScore = 0;
+        for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(main, 0)) {
+            String label = ri.loadLabel(pm).toString().toLowerCase(java.util.Locale.ROOT);
+            // Exact name beats a prefix, a prefix beats a substring. Among equal
+            // matches pick the shortest label: «Телеграм» instead of
+            // «Телеграм X» when the user asked for Telegram.
+            int score = label.equals(name) ? 4
+                    : (name.length() >= 3 && label.startsWith(name)) ? 3
+                    : (label.length() >= 3 && name.startsWith(label)) ? 2
+                    : (" " + label + " ").contains(" " + name + " ") ? 1 : 0;
+            if (score == 0) continue;
+            if (score > bestScore || (score == bestScore
+                    && (bestLabel == null || label.length() < bestLabel.length()))) {
+                best = ri;
+                bestLabel = label;
+                bestScore = score;
+            }
+        }
+        if (best != null) {
+            Intent i = pm.getLaunchIntentForPackage(best.activityInfo.packageName);
+            if (i != null) {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+                return "Открываю " + best.loadLabel(pm) + ".";
+            }
+        }
+        return "Не нашёл приложение «" + name + "».";
+    }
+
+    private static String contacts(Context ctx) {
+        StringBuilder sb = new StringBuilder();
+        try (Cursor c = ctx.getContentResolver().query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                        ContactsContract.CommonDataKinds.Phone.NUMBER},
+                null, null, null)) {
+            int n = 0;
+            while (c != null && c.moveToNext() && n < 30) {
+                sb.append(c.getString(0)).append(" — ").append(c.getString(1)).append("\n");
+                n++;
+            }
+        } catch (SecurityException ignored) {
+            return "Нет доступа к контактам. Разреши его в настройках.";
+        } catch (Exception ignored) {
+        }
+        return sb.length() > 0 ? sb.toString() : "Телефонная книга пуста или нет доступа.";
+    }
+
     private static String resolveContact(Context ctx, String name) {
         if (name == null || name.trim().isEmpty()) return null;
         String q = name.trim();
+        // user text is a LIKE pattern; % and _ must match literally
+        String like = "%" + q.replace("\\", "\\\\")
+                .replace("%", "\\%").replace("_", "\\_") + "%";
         try (Cursor c = ctx.getContentResolver().query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                 new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER,
                         ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME},
-                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?",
-                new String[]{"%" + q + "%"}, null)) {
-            if (c != null && c.moveToFirst()) return c.getString(0);
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ? ESCAPE '\\'",
+                new String[]{like}, null)) {
+            if (c != null) {
+                String ql = q.toLowerCase(java.util.Locale.ROOT);
+                String exact = null, prefix = null, any = null;
+                String prefixLabel = null, anyLabel = null;
+                while (c.moveToNext()) {
+                    String num = c.getString(0);
+                    String label = c.getString(1);
+                    if (num == null || num.trim().isEmpty()) continue;
+                    String ll = label == null ? "" : label.toLowerCase(java.util.Locale.ROOT);
+                    if (ll.equals(ql)) { exact = num; break; }
+                    if (ll.startsWith(ql)
+                            && (prefixLabel == null || label.length() < prefixLabel.length())) {
+                        prefix = num; prefixLabel = label;
+                    }
+                    if (anyLabel == null || label.length() < anyLabel.length()) {
+                        any = num; anyLabel = label;
+                    }
+                }
+                if (exact != null) return exact;
+                if (prefix != null) return prefix;
+                if (any != null) return any;
+            }
         } catch (SecurityException ignored) {
         } catch (Exception ignored) {
         }

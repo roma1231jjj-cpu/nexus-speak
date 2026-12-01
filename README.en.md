@@ -39,8 +39,8 @@ Updates are checked against `update.json` in this repository but are **never dow
 ## Keys and privacy
 
 This build ships **no API key and no default provider** — only app code.
-You enter the key yourself; it is stored in the app's private preferences on the phone.
-The app sends nothing anywhere except to the provider you chose.
+You enter the key yourself; it is encrypted with Android Keystore (AES-GCM) in the app's private preferences and is never written to a backup.
+The app talks to the LLM provider you chose and to the TTS engine selected in Settings. Cloud TTS is on by default: answer text goes to the free Google Translate voice; the system voice works offline. Contacts, notifications, screenshots and location reach the model only after you enable «Private tools».
 
 ## Update integrity
 
@@ -48,8 +48,8 @@ The app sends nothing anywhere except to the provider you chose.
 
 ```json
 {
-  "versionCode": 59,
-  "versionName": "1.10.6",
+  "versionCode": 61,
+  "versionName": "1.10.8",
   "apkUrl": "https://…/Nexus.apk",
   "sha256": "64 hex characters — SHA-256 of the APK",
   "notes": "what's new"
@@ -75,10 +75,10 @@ apksigner verify --print-certs Nexus.apk   # which key signed the file
 
 The app keeps two copies of your settings:
 
-- `files/settings-backup.json` — complete, inside the app's private storage. Survives an update, disappears with the app, so it is not the only way back;
+- `files/settings-backup.json` — full settings and dialogue history, inside the app's private storage. It never contains API keys. Survives an update, disappears with the app;
 - `Downloads/Nexus Speak/nexus-settings-backup.json` — stripped copy: **no API keys, tokens, sessions and no personal data** (`userInfo`, the auto-answer greeting and chat history are never written there). That file is safe to send or show.
 
-Restore reads a file you pick: the system SAF dialog (`ACTION_OPEN_DOCUMENT`, `application/zip` or any file) returns a JSON or a ZIP containing the backup, read through `ContentResolver`, so the app needs no access to your whole Downloads folder. The chosen file is remembered and after a reinstall the app tries it again on its own.
+Restore reads a file you pick: the system SAF dialog (`ACTION_OPEN_DOCUMENT`, `application/zip` or any file) returns a JSON or a ZIP containing the backup, read through `ContentResolver`, so the app needs no access to your whole Downloads folder. On first launch after reinstall the app also tries the private copy and then the public copy in `Downloads/Nexus Speak`. API keys are never restored and must be entered again.
 
 ## Supported providers (OpenAI-compatible)
 
@@ -120,7 +120,7 @@ Wake-word pronunciations understood: `нэксус`, `нексус`, `нэкси
 
 ### Autonomy
 - **Wake word** on the system speech recognizer (Google Speech Services required; without them the app says so plainly).
-- **Notification reading** aloud with a spam filter and quiet hours (23:00–08:00).
+- **Notification reading** aloud with quiet hours (23:00–08:00) and duplicate protection.
 - **Who is calling** — announces the contact name.
 - **Call auto-answer**: after N seconds it picks up, speaks a greeting and hangs up (Android does not let an app listen to call audio).
 - Quick-settings tile: turn listening on and off with one tap.
@@ -148,7 +148,7 @@ Plus **AMOLED** — pure black on top of Midnight. Colours live in theme attribu
 
 ## Build from source
 
-The Gradle wrapper is committed (`gradle/wrapper/gradle-wrapper.jar`, Gradle 8.7), so you only need JDK 17+ and the Android SDK. The `gradlew`/`gradlew.bat` scripts are not in the repository, so run the wrapper directly:
+The Gradle wrapper (`gradlew`, `gradlew.bat` and `gradle/wrapper/gradle-wrapper.jar`, Gradle 8.7) is committed, so you only need JDK 17+ and the Android SDK. Run `gradlew.bat assembleDebug` on Windows or `./gradlew assembleDebug` on Linux/macOS; the direct wrapper command below works too.
 
 ```bash
 # debug build, signed with the debug key
@@ -185,7 +185,7 @@ keyPassword=…
 
 Environment variables work too: `NEXUS_KEYSTORE`, `NEXUS_KEYSTORE_PASSWORD`, `NEXUS_KEY_ALIAS`, `NEXUS_KEY_PASSWORD`. The APK lands in `app/build/outputs/apk/release/`.
 
-**The APK attached to the releases of this repository is signed with a debug key** — it is a side-loaded build, not a Play Store one. An update from `update.json` only installs over an app with the same signature, so build your fork with your own key.
+The release build uses only your own key and stops with an error without one; it never falls back to the debug key. An update from `update.json` only installs over an app with the same signature, so build your fork with your own key.
 
 ## Limitations (honest list)
 

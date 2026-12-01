@@ -14,9 +14,24 @@ public final class TtsProbe {
         try {
             // проверяем только локальный движок телефона: его сбой никогда не
             // должен запрещать облачные голоса и наоборот
-            new TextToSpeech(c.getApplicationContext(), status -> {
+            final java.util.concurrent.atomic.AtomicReference<TextToSpeech> ref =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            final boolean[] early = {false};
+            TextToSpeech probe = new TextToSpeech(c.getApplicationContext(), status -> {
                 ok = status == TextToSpeech.SUCCESS;
+                TextToSpeech t = ref.get();
+                if (t != null) {
+                    try { t.shutdown(); } catch (Throwable ignored) {}
+                } else {
+                    early[0] = true;
+                }
             });
+            ref.set(probe);
+            // A very fast engine may call onInit before the constructor returns.
+            // Without this the probe would be created after the callback and never shut down.
+            if (early[0]) {
+                try { probe.shutdown(); } catch (Throwable ignored) {}
+            }
         } catch (Throwable ignored) {
         }
     }
