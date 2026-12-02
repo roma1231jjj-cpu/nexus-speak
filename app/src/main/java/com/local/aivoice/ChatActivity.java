@@ -399,7 +399,7 @@ public class ChatActivity extends AppCompatActivity {
                 if (error != null) {
                     // Keep a user/assistant pair even on failure, otherwise the
                     // next request sees two user turns in a row.
-                    String failed = L.s("Ошибка: ") + error;
+                    String failed = L.s("Ошибка: %s", error);
                     SessionStore.appendTo(ChatActivity.this, startedId, "assistant", failed);
                     // иначе текст ошибки падал в пузырь уже другого диалога
                     if (!isFinishing() && !isDestroyed() && same) {

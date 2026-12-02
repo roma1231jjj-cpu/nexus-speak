@@ -485,7 +485,16 @@
                     android:id="@+id/privateToolsCb"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Разрешить контакты, уведомления, экран и геопозицию по голосовой команде"
+                    android:text="Разрешить контакты, уведомления и экран по голосовой команде"
+                    android:textColor="?attr/nxTextMain" />
+
+                <CheckBox
+                    app:buttonTint="?attr/nxPrimary"
+                    android:minHeight="48dp"
+                    android:id="@+id/geoCb"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Разрешить геопозицию по голосовой команде (координаты уйдут модели)"
                     android:textColor="?attr/nxTextMain" />
 
                 <CheckBox

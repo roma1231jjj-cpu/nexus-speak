@@ -19,7 +19,10 @@ import org.robolectric.shadows.ShadowLooper;
 import java.io.File;
 import java.io.FileOutputStream;
 
-/** Снимает главный экран в английской графитовой теме для README. */
+/**
+ * Генератор скриншота для README, не тест: по умолчанию пропускается,
+ * запускается задачей ./gradlew shots (или NEXUS_SHOTS=1).
+ */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, qualifiers = "en-rUS-w360dp-h780dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -27,6 +30,8 @@ public class ShotTest {
 
     @Test
     public void mainGraphite() throws Exception {
+        org.junit.Assume.assumeTrue("генератор скриншотов, не тест — запуск: ./gradlew shots",
+                "1".equals(System.getenv("NEXUS_SHOTS")) || Boolean.getBoolean("nexus.shots"));
         Context ctx = RuntimeEnvironment.getApplication();
         ctx.getSharedPreferences("settings", Context.MODE_PRIVATE).edit()
                 .putString("theme", "graphite")

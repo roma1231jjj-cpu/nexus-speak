@@ -71,7 +71,7 @@ public final class App extends Application {
                 // notification or a piece of the user's dialogue. Never publish
                 // it to shared Downloads.
                 if (Looper.myLooper() == Looper.getMainLooper()) {
-                    Toast.makeText(this, L.s("Нексус упал: ") + e, Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, L.s("Нексус упал: %s", e), Toast.LENGTH_LONG).show();
                 }
             } catch (Exception ignored) {
             }

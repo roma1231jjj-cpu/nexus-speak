@@ -23,6 +23,13 @@ import java.util.Locale;
  */
 public final class Macros {
 
+    private static volatile boolean waitCancelled;
+
+    /** Прерывает активный wait: нажали «стоп» или задали новый вопрос. */
+    public static void cancelWait() {
+        waitCancelled = true;
+    }
+
     public static class Macro {
         public String name;
         public final List<String> actions = new ArrayList<>();
@@ -163,10 +170,24 @@ public final class Macros {
                         log.append("таймер; ");
                         break;
                     case "wait":
+                        // прерываемый wait: короткие шаги с проверкой отмены,
+                        // чтобы «стоп» не ждал до 10 секунд
+                        long waitMs;
                         try {
-                            long ms = Math.min(10_000, Math.max(0, Long.parseLong(value)));
-                            Thread.sleep(ms);
-                        } catch (Exception ignored) { }
+                            waitMs = Math.min(10_000, Math.max(0, Long.parseLong(value)));
+                        } catch (Exception e) {
+                            break;
+                        }
+                        waitCancelled = false;
+                        long deadline = System.currentTimeMillis() + waitMs;
+                        while (!waitCancelled && System.currentTimeMillis() < deadline) {
+                            try {
+                                Thread.sleep(Math.min(100, deadline - System.currentTimeMillis()));
+                            } catch (InterruptedException ie) {
+                                Thread.currentThread().interrupt();
+                                break;
+                            }
+                        }
                         break;
                     default:
                         log.append("неизвестное действие ").append(type).append("; ");

@@ -97,6 +97,16 @@ public final class L {
         return v == null ? ru : v;
     }
 
+    /** Шаблон с подстановками: порядок слов живёт в самом переводе. */
+    public static String s(String ru, Object... args) {
+        String f = s(ru);
+        try {
+            return String.format(f, args);
+        } catch (Throwable t) {
+            return f;
+        }
+    }
+
     public static String t(Context c, String ru) {
         if (ru == null) return null;
         load(c);

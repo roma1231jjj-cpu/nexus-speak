@@ -40,7 +40,11 @@ Updates are checked against `update.json` in this repository but are **never dow
 
 This build ships **no API key and no default provider** — only app code.
 You enter the key yourself; it is encrypted with Android Keystore (AES-GCM) in the app's private preferences and is never written to a backup.
-The app talks to the LLM provider you chose and to the TTS engine selected in Settings. Cloud TTS is on by default: answer text goes to the free Google Translate voice; the system voice works offline. Contacts, notifications, screenshots and location reach the model only after you enable «Private tools».
+The app talks to the LLM provider you chose and to the TTS engine selected in Settings. Cloud TTS is on by default: answer text goes to the free Google Translate voice; the system voice works offline. Contacts, notifications and screenshots reach the model only after you enable «Private tools»; location needs a separate consent — the «Allow location» toggle in Settings (on top of Private tools and the location permission).
+
+**Network**: this is a personal app that mostly talks to local LM Studio/Ollama on the home network — cleartext (non-HTTPS) traffic is allowed for the whole network, because Android cannot whitelist IP ranges like 192.168.*. The network is trusted; HTTPS is not prohibited and is used wherever the provider serves it.
+
+**Permissions**: besides the obvious ones (microphone, notifications, contacts, location) it needs — “Phone” (`READ_PHONE_STATE` + the call log `READ_CALL_LOG`: Android only delivers the caller's number when both are granted; without the log Nexus says “unknown number”), “Answer phone calls” for the auto-answerer, and “Modify audio settings” (`MODIFY_AUDIO_SETTINGS`): the app mutes system sounds while speaking, changes media volume on command and turns on the speakerphone for the auto-answerer.
 
 ## Update integrity
 
@@ -121,8 +125,8 @@ Wake-word pronunciations understood: `нэксус`, `нексус`, `нэкси
 ### Autonomy
 - **Wake word** on the system speech recognizer (Google Speech Services required; without them the app says so plainly).
 - **Notification reading** aloud with quiet hours (23:00–08:00) and duplicate protection.
-- **Who is calling** — announces the contact name.
-- **Call auto-answer**: after N seconds it picks up, speaks a greeting and hangs up (Android does not let an app listen to call audio).
+- **Who is calling** — announces the contact name. The caller's number arrives only with two permissions: `READ_PHONE_STATE` and the call log (`READ_CALL_LOG`) — they are requested together; without the log the announcement says “unknown number”.
+- **Call auto-answer**: after N seconds it picks up, speaks a greeting and hangs up (Android does not let an app listen to call audio). The “saved contacts only” mode requires contacts access: without it the whitelist cannot work, and Settings says so plainly.
 - Quick-settings tile: turn listening on and off with one tap.
 
 ### Models

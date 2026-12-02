@@ -170,7 +170,21 @@ public final class SessionStore {
         s.updatedAt = System.currentTimeMillis();
         cache.add(0, s);
         currentId = s.id;
-        while (cache.size() > MAX_SESSIONS) cache.remove(cache.size() - 1);
+        while (cache.size() > MAX_SESSIONS) {
+            int oldest = 0;
+            long minTs = Long.MAX_VALUE;
+            for (int i = 0; i < cache.size(); i++) {
+                Session x = cache.get(i);
+                if (cur != null && x.id.equals(cur.id)) continue;
+                if (x.updatedAt < minTs) {
+                    minTs = x.updatedAt;
+                    oldest = i;
+                }
+            }
+            Session victim = cache.get(oldest);
+            if (cur != null && victim.id.equals(cur.id)) break;
+            cache.remove(oldest);
+        }
         save(c);
         return s;
     }

@@ -109,6 +109,15 @@ public class SettingsStore {
         p(c).edit().putBoolean("privateTools", on).apply();
     }
 
+    /** Отдельное согласие на отправку геолокации модели (поверх «Приватных инструментов»). */
+    public static boolean geoAllowed(Context c) {
+        return p(c).getBoolean("geoAllowed", false);
+    }
+
+    public static void setGeoAllowed(Context c, boolean on) {
+        p(c).edit().putBoolean("geoAllowed", on).apply();
+    }
+
     public static boolean announceNotifications(Context c) {
         return p(c).getBoolean("announceNotifications", false);
     }

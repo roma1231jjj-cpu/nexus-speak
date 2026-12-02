@@ -13,16 +13,24 @@ public final class Memory {
         String cur = SettingsStore.userInfo(c);
 
         if ("clear".equals(mode)) {
-            if (!text.isEmpty()) {
-                // «очисти память о работе» — это forget, а не стирание всего
-                mode = "forget";
-            } else {
-                SettingsStore.setUserInfo(c, "");
-                return "Память очищена. Больше ничего о пользователе не помню.";
+            // полный стир — только явная команда «очисти всё»;
+            // «очисти память о работе» — это forget по фразе
+            String t = text.toLowerCase(java.util.Locale.ROOT).trim();
+            if (t.isEmpty() || !(t.equals("всё") || t.equals("все")
+                    || t.equals("everything") || t.equals("all"))) {
+                if (!t.isEmpty()) mode = "forget";
+                else return "Скажи, что именно забыть, или «очисти всё», чтобы стереть память целиком.";
             }
         }
-        if ("show".equals(mode) || text.isEmpty()) {
+        if ("clear".equals(mode)) {
+            SettingsStore.setUserInfo(c, "");
+            return "Память очищена полностью. Больше ничего о пользователе не помню.";
+        }
+        if ("show".equals(mode)) {
             return cur.isEmpty() ? "Память пуста." : "В памяти: " + cur;
+        }
+        if (text.isEmpty()) {
+            return "Скажи, что именно запомнить или забыть.";
         }
         if ("forget".equals(mode)) {
             // Частичное забывание: убираем только фразы с указанным текстом,

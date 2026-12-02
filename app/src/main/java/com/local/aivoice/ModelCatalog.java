@@ -87,10 +87,15 @@ public final class ModelCatalog {
                                 if ("image".equalsIgnoreCase(in.optString(j))) f.image = true;
                         }
                         if (in == null) {
-                            // fallback heuristic
+                            // fallback heuristic: только имена с гарантированным
+                            // приёмом картинок; «claude» без версии ловил claude-2,
+                            // который картинки не принимает
                             String idl = f.id.toLowerCase(java.util.Locale.ROOT);
+                            boolean claudeVision = (idl.contains("claude-3") || idl.contains("claude-4")
+                                    || idl.contains("claude-opus") || idl.contains("claude-sonnet")
+                                    || idl.contains("claude-haiku")) && !idl.contains("instant");
                             f.image = idl.contains("vision") || idl.contains("gemini")
-                                    || idl.contains("gpt-4o") || idl.contains("claude");
+                                    || idl.contains("gpt-4o") || claudeVision;
                         }
                         JSONObject pr = m.optJSONObject("pricing");
                         if (pr == null && m.optJSONObject("top_provider") != null) {

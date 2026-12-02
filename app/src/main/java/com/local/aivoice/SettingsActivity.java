@@ -126,8 +126,8 @@ public class SettingsActivity extends AppCompatActivity {
                         Manifest.permission.READ_PHONE_STATE,
                         Manifest.permission.READ_CALL_LOG,
                         Manifest.permission.READ_CONTACTS});
-                Toast.makeText(this, L.s("Автоответчик включён: ") + SettingsStore.callAnswerDelay(this)
-                        + L.s(" сек, затем приветствие. Отвечает только сохранённым контактам"),
+                Toast.makeText(this, L.t(this, "Автоответчик включён: %d сек, затем приветствие. "
+                        + "Отвечает только сохранённым контактам", SettingsStore.callAnswerDelay(this)),
                         Toast.LENGTH_LONG).show();
             }
         });
@@ -138,9 +138,26 @@ public class SettingsActivity extends AppCompatActivity {
             if (on) askPermissions(new String[]{Manifest.permission.READ_CONTACTS});
         });
 
-        findViewById(R.id.callContactsOnlyCb).setOnClickListener(v ->
-                SettingsStore.setCallContactsOnly(this,
-                        ((android.widget.CheckBox) v).isChecked()));
+        findViewById(R.id.callContactsOnlyCb).setOnClickListener(v -> {
+            boolean on = ((android.widget.CheckBox) v).isChecked();
+            SettingsStore.setCallContactsOnly(this, on);
+            if (on && ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this,
+                        new String[]{Manifest.permission.READ_CONTACTS}, PERMS + 3);
+                Toast.makeText(this, L.s("Без доступа к контактам белый список не работает: "
+                        + "автоответчик не отличит своих и не будет отвечать никому"),
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+
+        findViewById(R.id.geoCb).setOnClickListener(v -> {
+            boolean on = ((android.widget.CheckBox) v).isChecked();
+            SettingsStore.setGeoAllowed(this, on);
+            if (on) askPermissions(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION});
+        });
 
         findViewById(R.id.callSetupBtn).setOnClickListener(v -> editCallAnswer());
 
@@ -158,13 +175,22 @@ public class SettingsActivity extends AppCompatActivity {
         });
         findViewById(R.id.announceCallsCb).setOnClickListener(v -> {
             if (((android.widget.CheckBox) v).isChecked()
-                    && ContextCompat.checkSelfPermission(this,
+                    && (ContextCompat.checkSelfPermission(this,
                         Manifest.permission.READ_PHONE_STATE)
-                        != PackageManager.PERMISSION_GRANTED) {
+                        != PackageManager.PERMISSION_GRANTED
+                    || ContextCompat.checkSelfPermission(this,
+                        Manifest.permission.READ_CALL_LOG)
+                        != PackageManager.PERMISSION_GRANTED)) {
                 ActivityCompat.requestPermissions(this,
                         new String[]{Manifest.permission.READ_PHONE_STATE,
                                 Manifest.permission.READ_CALL_LOG,
                                 Manifest.permission.READ_CONTACTS}, PERMS + 1);
+            }
+            if (((android.widget.CheckBox) v).isChecked()
+                    && ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG)
+                    != PackageManager.PERMISSION_GRANTED) {
+                Toast.makeText(this, L.s("Без «Журнала звонков» Android не пришлёт номер "
+                        + "звонящего — скажу просто «неизвестный номер»"), Toast.LENGTH_LONG).show();
             }
             saveAnnounce();
         });
@@ -672,8 +698,8 @@ public class SettingsActivity extends AppCompatActivity {
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.postDelayed(() -> {
             if (!t.isCloud() && t.problem() != null) {
-                Toast.makeText(this, L.s("Облако не ответило: ") + t.problem()
-                        + L.s(" — проверь ключ и интернет"), Toast.LENGTH_LONG).show();
+                Toast.makeText(this, L.t(this, "Облако не ответило: %s — проверь ключ и интернет",
+                        t.problem()), Toast.LENGTH_LONG).show();
             }
         }, 6000);
     }
@@ -735,7 +761,7 @@ public class SettingsActivity extends AppCompatActivity {
         }
         List<PromptTemplates.UserPrompt> mine = PromptTemplates.userList(this);
         rows.add(ChoiceDialog.Row.header(mine.isEmpty()
-                ? L.s("Мои промпты — пока пусто") : L.s("Мои промпты (") + mine.size() + ")"));
+                ? L.s("Мои промпты — пока пусто") : L.t(this, "Мои промпты (%d)", mine.size())));
         for (PromptTemplates.UserPrompt p : mine) {
             rows.add(p.name.equals(selected)
                     ? ChoiceDialog.Row.checked(L.s(p.name), ellipsize(p.text, 90), "@user:" + p.name)
@@ -785,7 +811,7 @@ public class SettingsActivity extends AppCompatActivity {
         }
         ChoiceDialog.show(this, L.s("Удаление"), L.s("Поиск…"), rows, null, null, row -> {
             PromptTemplates.deleteUser(this, row.value);
-            Toast.makeText(this, L.s("Удалён: ") + row.value, Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, L.t(this, "Удалён: %s", row.value), Toast.LENGTH_SHORT).show();
             renderTemplate();
         });
     }
@@ -808,7 +834,7 @@ public class SettingsActivity extends AppCompatActivity {
                     String name = et.getText().toString().trim();
                     PromptTemplates.saveUser(this, name, text);
                     renderTemplate();
-                    Toast.makeText(this, L.s("Сохранено: ") + L.s(PromptTemplates.selectedName(this)),
+                    Toast.makeText(this, L.t(this, "Сохранено: %s", L.s(PromptTemplates.selectedName(this))),
                             Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton(L.s("Отмена"), null)
@@ -837,7 +863,7 @@ public class SettingsActivity extends AppCompatActivity {
         voiceVolumeLabel.setText(L.s("Громкость: ") + SettingsStore.voiceVolume(this) + "%");
         voiceVolumeSeek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(android.widget.SeekBar s, int v, boolean b) {
-                voiceVolumeLabel.setText(L.s("Громкость: ") + v + "%");
+                voiceVolumeLabel.setText(L.t(SettingsActivity.this, "Громкость: %d%%", v));
             }
             @Override public void onStartTrackingTouch(android.widget.SeekBar s) { }
             @Override public void onStopTrackingTouch(android.widget.SeekBar s) { }
@@ -946,16 +972,47 @@ public class SettingsActivity extends AppCompatActivity {
         rows.add(ChoiceDialog.Row.item(L.s("Ввести адрес вручную"), null, "__custom"));
 
         ChoiceDialog.show(this, L.s("Провайдер"), L.s("Поиск провайдера…"), rows, null, null, row -> {
-            if ("__custom".equals(row.value)) return;
+            if ("__custom".equals(row.value)) {
+                askCustomProvider();
+                return;
+            }
+            applyProvider(row.value);
+        });
+    }
+
+    /** ручной ввод адреса: сохраняем в настройки, а не только закрываем диалог */
+    private void askCustomProvider() {
+        EditText et = new EditText(this);
+        et.setHint(L.s("например: http://192.168.1.10:1234/v1"));
+        et.setText(SettingsStore.url(this));
+        et.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(L.s("Свой адрес провайдера"))
+                .setView(et)
+                .setPositiveButton(L.s("Сохранить"), (d, w) -> {
+                    String url = et.getText().toString().trim();
+                    if (url.isEmpty()) {
+                        Toast.makeText(this, L.s("Адрес пустой"), Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    applyProvider(url);
+                })
+                .setNegativeButton(L.s("Отмена"), null)
+                .show();
+    }
+
+    private void applyProvider(String value) {
+        {
             Providers.P p = null;
             for (Providers.P k : Providers.KNOWN) {
-                if (k.url.equals(row.value)) { p = k; break; }
+                if (k.url.equals(value)) { p = k; break; }
             }
             findViewById(R.id.urlEt).setFocusable(true);
-            ((EditText) findViewById(R.id.urlEt)).setText(row.value);
+            ((EditText) findViewById(R.id.urlEt)).setText(value);
             String prevUrl = Providers.norm(SettingsStore.url(this));
-            SettingsStore.p(this).edit().putString("url", row.value).apply();
-            if (!prevUrl.equals(Providers.norm(row.value))) {
+            SettingsStore.p(this).edit().putString("url", value).apply();
+            if (!prevUrl.equals(Providers.norm(value))) {
                 // у нового провайдера свои имена моделей и свой ключ — старый
                 // ключ от чужого сервиса только давал 401 после переключения
                 SecretStore.put(this, "key", "");
@@ -976,16 +1033,16 @@ public class SettingsActivity extends AppCompatActivity {
                 renderModel(findViewById(R.id.visionFbSel), "");
             }
             if (p != null && p.keyUrl != null && SettingsStore.key(this).trim().isEmpty()) {
-                Toast.makeText(this, L.s("Ключ для ") + p.name + L.s(" — открою страницу"), Toast.LENGTH_LONG).show();
+                Toast.makeText(this, L.t(this, "Ключ для %s — открою страницу", p.name), Toast.LENGTH_LONG).show();
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(p.keyUrl)));
                 } catch (Throwable ignored) {
                 }
             }
-            Toast.makeText(this, L.s("Проверяю ") + Providers.detectName(row.value) + "…",
+            Toast.makeText(this, L.t(this, "Проверяю %s…", Providers.detectName(value)),
                     Toast.LENGTH_SHORT).show();
             loadModels();
-        });
+        }
     }
 
     /** подставляет модели, если пользователь ещё ничего не выбрал */
@@ -1039,7 +1096,7 @@ public class SettingsActivity extends AppCompatActivity {
             if (isFinishing() || isDestroyed()) return;
             if (!Providers.norm(requestedUrl).equals(Providers.norm(SettingsStore.url(this)))) return;
             if (error != null) {
-                modelCatalogStatus.setText(L.s("Ошибка каталога: ") + error + L.s(" (нажми, чтобы повторить)"));
+                modelCatalogStatus.setText(L.t(SettingsActivity.this, "Ошибка каталога: %s (нажми, чтобы повторить)", error));
                 return;
             }
             catalog.clear();
@@ -1051,9 +1108,9 @@ public class SettingsActivity extends AppCompatActivity {
                 if (f.pin >= 0) priced++;
                 if (f.image) vision++;
             }
-            modelCatalogStatus.setText(L.s("Моделей: ") + models.size()
-                    + "  ·  vision: " + vision + L.s("  ·  с ценами: ") + priced
-                    + L.s("\nНажми на любое поле модели, чтобы выбрать"));
+            modelCatalogStatus.setText(L.t(SettingsActivity.this,
+                    "Моделей: %d · vision: %d · с ценами: %d\nНажми на любое поле модели, чтобы выбрать",
+                    models.size(), vision, priced));
             spendView.setText(CostTracker.todaySummary(this));
             renderModel(modelSel, modelValue);
             renderModel(textFbSel, textFbValue);
@@ -1082,8 +1139,8 @@ public class SettingsActivity extends AppCompatActivity {
                 ? String.format(java.util.Locale.US, "%.0f", bytes / (1024.0 * 1024.0))
                 : "?";
         new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle(L.s("Обновление ") + name)
-                .setMessage(L.s("Скачать новую версию (~") + size + L.s(" МБ)?"))
+                .setTitle(L.t(this, "Обновление %s", name))
+                .setMessage(L.t(this, "Скачать новую версию (~%s МБ)?", size))
                 .setPositiveButton(L.s("Скачать"), (d, w) -> startDownload(apkUrl, name))
                 .setNegativeButton(L.s("Позже"), null)
                 .show();
@@ -1095,18 +1152,18 @@ public class SettingsActivity extends AppCompatActivity {
         UpdateChecker.download(this, apkUrl, name, new UpdateChecker.DownloadCb() {
             @Override public void onProgress(int percent) {
                 if (isFinishing() || isDestroyed()) return;
-                updateStatus.setText(L.s("Скачивание… ") + percent + "%");
+                updateStatus.setText(L.t(SettingsActivity.this, "Скачивание… %d%%", percent));
             }
             @Override public void onDone(java.io.File apk, String n, String error) {
                 if (isFinishing() || isDestroyed()) return;
                 findViewById(R.id.checkUpdateBtn).setEnabled(true);
                 if (error != null) {
-                    updateStatus.setText(L.s("Ошибка скачивания: ") + error);
+                    updateStatus.setText(L.t(SettingsActivity.this, "Ошибка скачивания: %s", error));
                     return;
                 }
                 updateStatus.setText(L.s("Скачано"));
                 new androidx.appcompat.app.AlertDialog.Builder(SettingsActivity.this)
-                        .setTitle(L.s("Обновление ") + n)
+                        .setTitle(L.t(SettingsActivity.this, "Обновление %s", n))
                         .setMessage(L.s("Загрузка завершена. Установить сейчас?"))
                         .setPositiveButton(L.s("Установить"), (d, w) ->
                                 UpdateChecker.install(SettingsActivity.this, apk))
@@ -1403,7 +1460,15 @@ public class SettingsActivity extends AppCompatActivity {
         // редактор с готовым текстом, отправляет человек. Разрешения не нужны.
         sb.append("✓").append(L.s(" Звонки и SMS: только звонилка/редактор, отправляешь ты\n"));
         sb.append(mark(perm(Manifest.permission.READ_CONTACTS))).append(L.s(" Контакты\n"));
-        sb.append(mark(perm(Manifest.permission.ACCESS_FINE_LOCATION))).append(L.s(" Геолокация\n"));
+        sb.append(mark(perm(Manifest.permission.READ_PHONE_STATE)
+                && perm(Manifest.permission.READ_CALL_LOG)))
+                .append(L.s(" Номер звонящего (журнал звонков)\n"));
+        sb.append(mark(perm(Manifest.permission.ANSWER_PHONE_CALLS)))
+                .append(L.s(" Автоответчик (принять звонок)\n"));
+        sb.append(mark((perm(Manifest.permission.ACCESS_FINE_LOCATION)
+                || perm(Manifest.permission.ACCESS_COARSE_LOCATION))
+                && SettingsStore.geoAllowed(this)))
+                .append(L.s(" Геолокация\n"));
         sb.append(mark(perm(Manifest.permission.POST_NOTIFICATIONS))).append(L.s(" Свои уведомления\n"));
         sb.append(mark(notificationAccessGranted())).append(L.s(" Чтение уведомлений\n"));
         sb.append(mark(android.speech.SpeechRecognizer.isRecognitionAvailable(this)))
@@ -1794,6 +1859,8 @@ public class SettingsActivity extends AppCompatActivity {
 
         ((android.widget.CheckBox) findViewById(R.id.privateToolsCb))
                 .setChecked(SettingsStore.privateTools(this));
+        ((android.widget.CheckBox) findViewById(R.id.geoCb))
+                .setChecked(SettingsStore.geoAllowed(this));
         ((android.widget.CheckBox) findViewById(R.id.announceNotifCb))
                 .setChecked(SettingsStore.announceNotifications(this));
         ((android.widget.CheckBox) findViewById(R.id.announceCallsCb))

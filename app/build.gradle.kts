@@ -68,14 +68,28 @@ android {
             signingConfig = if (hasReleaseKey) signingConfigs.getByName("release") else null
         }
     }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
+    }
+
+    tasks.withType<Test>().configureEach {
+        if (gradle.startParameter.taskNames.any { n -> n == "shots" || n.endsWith(":shots") }) {
+            systemProperty("nexus.shots", "true")
+        }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+/** Генератор README-скриншотов (ShotTest) — не входит в обычный test. */
+tasks.register("shots") {
+    group = "screenshots"
+    description = "Снимает README-скриншоты через ShotTest (не тест)"
+    dependsOn("testDebugUnitTest")
 }
 
 if (!hasReleaseKey) {

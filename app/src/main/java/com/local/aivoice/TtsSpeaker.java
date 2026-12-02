@@ -29,7 +29,12 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class TtsSpeaker {
     public interface DoneListener { void onDone(); }
+    public interface UtteranceDoneListener { void onDone(String utteranceId); }
     public interface StateListener { void onSpeaking(boolean speaking); }
+
+    private volatile UtteranceDoneListener utteranceDoneListener;
+    private volatile String lastUttId;
+    private volatile String cloudUttId;
 
     private final Context ctx;
     private final DoneListener doneListener;
@@ -89,7 +94,7 @@ public class TtsSpeaker {
                     speaking = false;
                     synchronized (TtsSpeaker.this) { pendingText = null; }
                     notifyState(false);
-                    notifyDone();
+                    notifyDone(cloudUttId);
                 }
                 @Override public void onFail(String error) {
                     // второй отказ по тому же тексту не должен снова поднимать init
@@ -114,6 +119,12 @@ public class TtsSpeaker {
     }
 
     public void setStateListener(StateListener l) { this.stateListener = l; }
+
+    /** done с идентификатором фразы: поздние события старой фразы можно отличить */
+    public void setUtteranceDoneListener(UtteranceDoneListener l) { utteranceDoneListener = l; }
+
+    /** id последней поставленной в очередь фразы; null, если ничего не ставилось */
+    public String lastUtteranceId() { return lastUttId; }
 
     public boolean isReady() { return ready; }
 
@@ -443,7 +454,7 @@ public class TtsSpeaker {
         fired.remove(utteranceId, flag);
         speaking = false;
         notifyState(false);
-        finishOne();
+        finishOne(utteranceId);
     }
 
     public void speak(String text) {
@@ -457,6 +468,9 @@ public class TtsSpeaker {
             cloudDone.set(false);
             speaking = true;
             notifyState(true);
+            String id = "c" + uttSeq.incrementAndGet();
+            lastUttId = id;
+            cloudUttId = id;
             cloud.speak(text, true);
             return;
         }
@@ -494,6 +508,7 @@ public class TtsSpeaker {
                 fired.put(id, new AtomicBoolean(false));
             }
         }
+        lastUttId = id;
         try {
             Bundle params = new Bundle();
             params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume);
@@ -524,6 +539,9 @@ public class TtsSpeaker {
             }
             speaking = true;
             notifyState(true);
+            String id = "c" + uttSeq.incrementAndGet();
+            lastUttId = id;
+            cloudUttId = id;
             cloud.speak(text, false);
             return;
         }
@@ -536,7 +554,7 @@ public class TtsSpeaker {
         speakInternal(text, false);
     }
 
-    private void finishOne() {
+    private void finishOne(String utteranceId) {
         int left;
         synchronized (this) {
             queued--;
@@ -544,7 +562,7 @@ public class TtsSpeaker {
         }
         if (left <= 0) {
             synchronized (this) { queued = 0; }
-            notifyDone();
+            notifyDone(utteranceId);
         }
     }
 
@@ -588,6 +606,14 @@ public class TtsSpeaker {
     }
 
     private void notifyDone() {
+        notifyDone(lastUttId);
+    }
+
+    private void notifyDone(String utteranceId) {
+        if (utteranceDoneListener != null) {
+            main.post(() -> utteranceDoneListener.onDone(utteranceId));
+            return;
+        }
         if (doneListener != null) main.post(doneListener::onDone);
     }
 

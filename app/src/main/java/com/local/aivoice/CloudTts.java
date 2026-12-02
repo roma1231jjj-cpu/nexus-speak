@@ -261,7 +261,7 @@ public class CloudTts {
                     byte[] audio = EdgeTts.synth(text, useVoice, speed);
                     if (audio != null && audio.length >= 500) return audio;
                 } catch (Throwable t) {
-                    android.util.Log.d("NexusTts", "edge fail: " + t);
+                    if (BuildConfig.DEBUG) android.util.Log.d("NexusTts", "edge fail: " + t);
                     blockEdgeIfRefused(t);
                 }
             }

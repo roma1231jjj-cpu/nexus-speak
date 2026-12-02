@@ -137,7 +137,7 @@ public class MainActivity extends AppCompatActivity {
         int dim = Ui.color(this, R.attr.nxTextDim);
         String err = SettingsStore.p(this).getString("wakeErr", "");
         if (wanted && running && err != null && !err.isEmpty()) {
-            pill.setText("● " + err + L.s(" — нажми, чтобы выключить"));
+            pill.setText(L.s("● %s — нажми, чтобы выключить", err));
             pill.setTextColor(Ui.color(this, R.attr.nxWarn));
         } else if (wanted && running) {
             pill.setText(L.s("● Слушаю «нэксус»"));
@@ -197,15 +197,18 @@ public class MainActivity extends AppCompatActivity {
             stt.setTextColor(Ui.color(this, R.attr.nxTextDim));
             stt.setOnClickListener(null);
         } else {
-            stt.setText(L.s("Нет распознавания речи. Нажми — открою установку «Речевых служб Google»"));
+            stt.setText(L.s("Нет распознавания речи. Нажми — поставлю «Speech Services by Google»"));
             stt.setTextColor(Ui.color(this, R.attr.nxWarn));
             stt.setOnClickListener(v -> {
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW,
-                            Uri.parse("market://details?id=com.google.android.tts")));
+                            Uri.parse("market://details?id=com.google.android.googlequicksearchbox")));
                 } catch (Throwable t) {
-                    startActivity(new Intent(Intent.ACTION_VIEW,
-                            Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.tts")));
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                                Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox")));
+                    } catch (Throwable ignored) {
+                    }
                 }
             });
         }

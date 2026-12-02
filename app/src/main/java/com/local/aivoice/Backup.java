@@ -225,13 +225,13 @@ public final class Backup {
             if (in == null) return L.s("Не удалось открыть файл копии");
             o = parse(in);
         } catch (Throwable t) {
-            return L.s("Не удалось прочитать файл копии: ") + t.getClass().getSimpleName();
+            return L.s("Не удалось прочитать файл копии: %s", t.getClass().getSimpleName());
         }
         if (o == null || o.length() == 0) return L.s("В файле нет настроек Nexus Speak");
         int n = apply(c, o);
         if (n <= 0) return L.s("В файле нет настроек Nexus Speak");
         rememberSource(c, uri);
-        return L.s("Настройки восстановлены (") + n + L.s(" ключей)");
+        return L.s("Настройки восстановлены (%d ключей)", n);
     }
 
     /** запомнить документ, чтобы следующая установка могла восстановиться сама */

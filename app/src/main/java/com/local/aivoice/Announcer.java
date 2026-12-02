@@ -38,6 +38,8 @@ public final class Announcer {
     private static boolean retryPosted = false;
     private static long lastSpokenAt = 0;
     private static Runnable spokenGuard;
+    /** id фразы, которую сейчас говорим: late-done чужой фразы очередь не сбросит */
+    private static volatile String activeUtt;
 
     public static void announcement(Context c, String text) {
         announcement(c, text, "general", false);
@@ -65,7 +67,7 @@ public final class Announcer {
         if (call) {
             if (draining) {
                 try { if (speaker != null) speaker.stop(); } catch (Throwable ignored) {}
-                onSpoken();
+                release(false);
             }
         }
         drain();
@@ -88,7 +90,8 @@ public final class Announcer {
             queue.removeFirst();
             draining = true;
         }
-        long wait = 1200 - (System.currentTimeMillis() - lastSpokenAt);
+        // звонок в очереди немедленный: пауза между фразами нужна только болтовне
+        long wait = item.call ? 0 : 1200 - (System.currentTimeMillis() - lastSpokenAt);
         if (wait > 0) {
             main.postDelayed(Announcer::drain, wait);
             synchronized (queue) { queue.addFirst(item); draining = false; }
@@ -108,26 +111,38 @@ public final class Announcer {
             speaker = new TtsSpeaker(item.ctx, SettingsStore.ttsEngine(item.ctx),
                     SettingsStore.voiceVolume(item.ctx), SettingsStore.ttsRate(item.ctx),
                     SettingsStore.ttsPitch(item.ctx), SettingsStore.ttsVoice(item.ctx),
-                    Announcer::onSpoken);
+                    () -> { });
+            speaker.setUtteranceDoneListener(Announcer::onUtteranceDone);
             lastSig = sig;
         }
         lastSpokenAt = System.currentTimeMillis();
+        activeUtt = null;
         if (spokenGuard != null) main.removeCallbacks(spokenGuard);
         spokenGuard = () -> {
             // if the engine never reports completion, do not block the queue forever
             if (!draining) return;
             try { if (speaker != null) speaker.stop(); } catch (Throwable ignored) {}
-            onSpoken();
+            release(false);
         };
         main.postDelayed(spokenGuard, Math.max(8000, item.text.length() * 90L + 5000));
         speaker.speak(item.text);
+        activeUtt = speaker.lastUtteranceId();
     }
 
-    private static void onSpoken() {
-        if (spokenGuard != null) {
+    private static void onUtteranceDone(String utteranceId) {
+        // запоздавший done остановленной фразы не должен освобождать очередь:
+        // busy сбрасывается только по совпадению utteranceId
+        String id = activeUtt;
+        if (id != null && !id.equals(utteranceId)) return;
+        release(true);
+    }
+
+    private static void release(boolean cancelGuard) {
+        if (cancelGuard && spokenGuard != null) {
             main.removeCallbacks(spokenGuard);
             spokenGuard = null;
         }
+        activeUtt = null;
         synchronized (queue) { draining = false; }
         main.postDelayed(Announcer::drain, 250);
     }
@@ -147,12 +162,15 @@ public final class Announcer {
         if (body.isEmpty()) return;
         if (body.matches("(?i)^(проверка обновлений|обновление|charging|зарядка).*$")) return;
         StringBuilder sb = new StringBuilder();
-        sb.append(L.s("Уведомление"));
-        if (appLabel != null && !appLabel.isEmpty()) sb.append(L.s(" от ")).append(appLabel);
-        sb.append(". ");
-        if (title != null && !title.isEmpty()) sb.append(title).append(". ");
-        if (text != null && !text.isEmpty()) sb.append(text);
-        String msg = sb.toString().trim();
+        if (title != null && !title.isEmpty()) sb.append(title);
+        if (text != null && !text.isEmpty()) {
+            if (sb.length() > 0) sb.append(". ");
+            sb.append(text);
+        }
+        String content = sb.toString().trim();
+        String msg = appLabel == null || appLabel.isEmpty()
+                ? L.t(c, "Уведомление: %s", content)
+                : L.t(c, "Уведомление от %s: %s", appLabel, content);
         if (msg.length() > 220) msg = msg.substring(0, 220);
         String key = "n:" + (appLabel == null ? "" : appLabel) + ":" + body.hashCode();
         announcement(c, msg, key, false);
@@ -162,7 +180,7 @@ public final class Announcer {
         if (!SettingsStore.announceCalls(c)) return;
         String name = who == null || who.trim().isEmpty() ? L.s("неизвестный номер") : who.trim();
         // Quiet hours suppress notifications only; a ringing phone is announced.
-        announcement(c, L.s("Звонит ") + name, "call:" + name, true);
+        announcement(c, L.t(c, "Звонит %s", name), "call:" + name, true);
     }
 
     public static void stop() {
@@ -176,6 +194,7 @@ public final class Announcer {
         } catch (Throwable ignored) {}
         speaker = null;
         lastSig = "";
+        activeUtt = null;
     }
 
     private Announcer() {}

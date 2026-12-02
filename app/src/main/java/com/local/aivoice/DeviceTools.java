@@ -67,6 +67,10 @@ public final class DeviceTools {
             android.location.LocationManager lm =
                     (android.location.LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
             if (lm == null) return "Геолокация недоступна на этом устройстве.";
+            if (!SettingsStore.geoAllowed(ctx)) {
+                return "Геопозиция запрещена настройкой: пользователь не дал согласие "
+                        + "на отправку координат модели.";
+            }
             boolean fine = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                     == PackageManager.PERMISSION_GRANTED;
             boolean coarse = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -356,9 +360,18 @@ public final class DeviceTools {
                         ContactsContract.CommonDataKinds.Phone.NUMBER},
                 null, null, null)) {
             int n = 0;
-            while (c != null && c.moveToNext() && n < 30) {
+            boolean truncated = false;
+            while (c != null && c.moveToNext()) {
+                if (n >= 30) {
+                    truncated = true;
+                    break;
+                }
                 sb.append(c.getString(0)).append(" — ").append(c.getString(1)).append("\n");
                 n++;
+            }
+            if (truncated) {
+                sb.append("\n(показал первые 30 из списка — скажи имя конкретного человека, "
+                        + "и я найду его номер)");
             }
         } catch (SecurityException ignored) {
             return "Нет доступа к контактам. Разреши его в настройках.";

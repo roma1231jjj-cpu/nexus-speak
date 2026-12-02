@@ -753,7 +753,7 @@ public class AssistantActivity extends AppCompatActivity {
                     // движок не отдаёт микрофон — не крутим перезапуски до бесконечности
                     googleFailStreak = 0;
                     paused = true;
-                    setStatus(L.s("Микрофон недоступен (код ") + error + ")", true);
+                    setStatus(L.t(AssistantActivity.this, "Микрофон недоступен (код %s)", error), true);
                     setHint(L.s("Закрой приложение, которое держит микрофон, и нажми «Слушать»"));
                     updateMicButton();
                     return;
@@ -785,6 +785,7 @@ public class AssistantActivity extends AppCompatActivity {
         LlmClient.CancelToken t = pendingRequest;
         pendingRequest = null;
         if (t != null) t.cancel();
+        Macros.cancelWait();
         requestSeq++;
         // no callback will arrive for a cancelled request; release the busy flag
         // so the mic and announcements are not blocked forever
@@ -916,6 +917,7 @@ public class AssistantActivity extends AppCompatActivity {
                 if (req != requestSeq) return;
                 aborted[0] = true;
                 token.cancel();
+                Macros.cancelWait();
                 if (pendingRequest == token) pendingRequest = null;
                 busy = false;
                 busyNow = false;

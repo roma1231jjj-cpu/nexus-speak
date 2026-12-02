@@ -134,8 +134,8 @@ final class EdgeTts {
         byte[] out = audio.toByteArray();
         if (out.length > 500) return out;
         if (refused[0] != 0) {
-            throw new Refused(refused[0], L.s("Edge отклонил запрос (HTTP ") + refused[0] + ")"
-                    + ". Он временно недоступен — выбери другой движок озвучки.");
+            throw new Refused(refused[0], L.s("Edge отклонил запрос (HTTP %s)"
+                    + ". Он временно недоступен — выбери другой движок озвучки.", refused[0]));
         }
         if (!finished || error[0] != null) {
             throw new Exception(error[0] == null ? "нет ответа" : error[0]);
