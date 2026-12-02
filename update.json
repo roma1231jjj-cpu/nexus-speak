@@ -1,1 +1,8 @@
-{"versionCode": 62, "versionName": "1.10.9", "apkUrl": "https://github.com/roma1231jjj-cpu/nexus-speak/releases/latest/download/Nexus.apk", "sha256": "8a1ff13872477a21f2d92fa83ff4bce0e1c725d10e23e6760c49de7b4deab2cb", "notes": "1.10.9: прерывание речи отменяет запрос к модели; wake-слово по границам слов; уведомления вслух — очередь и защита от повторов; скриншоты сжимаются; бэкап пишется в фоне; открытый трафик запрещён.", "url": "https://github.com/roma1231jjj-cpu/nexus-speak/releases/latest/download/Nexus.apk"}
+{
+  "versionCode": 63,
+  "versionName": "1.10.10",
+  "apkUrl": "https://github.com/roma1231jjj-cpu/nexus-speak/releases/latest/download/Nexus.apk",
+  "sha256": "0aad27fcadefc4a4df4302a071af87ae817bca91ff20808448428c7ea762ca58",
+  "notes": "1.10.10: локальные серверы в домашней сети работают (разрешён открытый трафик); автоответчик объясняет недостающие разрешения; номер звонителя приходит вместе с READ_CALL_LOG; устранены двойные озвучки; звонки озвучиваются немедленно; английский UI корректно переводит собранные фразы; геолокация уходит в модель только после согласия; удаление сессий не трогает активную; «clear» с фразой удаляет только её.",
+  "url": "https://github.com/roma1231jjj-cpu/nexus-speak/releases/latest/download/Nexus.apk"
+}
