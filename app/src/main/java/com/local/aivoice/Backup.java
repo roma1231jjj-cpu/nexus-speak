@@ -91,7 +91,8 @@ public final class Backup {
                 final String allJson = all.toString();
                 final String safeJson = safe.toString();
                 writePrivate(app, allJson, safeJson);
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                Log.debug(app, "резервная копия: не собрали настройки", t);
             }
         });
     }
@@ -99,7 +100,8 @@ public final class Backup {
     private static void writePrivate(Context c, String allJson, String safeJson) {
         try (FileOutputStream fos = new FileOutputStream(new File(c.getFilesDir(), FILE))) {
             fos.write(allJson.getBytes(StandardCharsets.UTF_8));
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            Log.debug(c, "резервная копия: не записали внутренний файл", t);
         }
         savePublic(c, safeJson);
     }
@@ -124,7 +126,8 @@ public final class Backup {
             try (OutputStream os = c.getContentResolver().openOutputStream(uri)) {
                 if (os != null) os.write(json.getBytes(StandardCharsets.UTF_8));
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            Log.debug(c, "резервная копия: не записали публичный файл", t);
         }
     }
 
@@ -134,7 +137,8 @@ public final class Backup {
         new Thread(() -> {
             try {
                 if (needsRestore(c)) restoreNow(c.getApplicationContext());
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                Log.debug(c, "резервная копия: не восстановились", t);
             }
         }, "backup-restore").start();
     }

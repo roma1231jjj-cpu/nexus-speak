@@ -233,7 +233,7 @@ public class SettingsActivity extends AppCompatActivity {
             try {
                 startActivityForResult(Backup.pickFileIntent(), RESTORE_RC);
             } catch (Exception e) {
-                Toast.makeText(this, L.s("Не удалось открыть файл копии: ") + e,
+                Toast.makeText(this, L.s("Не удалось открыть файл копии: %s", e),
                         Toast.LENGTH_LONG).show();
             }
         });
@@ -386,8 +386,9 @@ public class SettingsActivity extends AppCompatActivity {
         }
         if (allowEmpty) rows.add(ChoiceDialog.Row.item(L.s("Без фолбэка"), L.s("не использовать резервную"), ""));
 
-        rows.add(ChoiceDialog.Row.header(L.s("Все модели") + (visionOnly ? L.s(" (с картинками)") : "")
-                + " — " + catalog.size()));
+        rows.add(ChoiceDialog.Row.header(visionOnly
+                ? L.s("Все модели (с картинками) — %d", catalog.size())
+                : L.s("Все модели — %d", catalog.size())));
         if (catalog.isEmpty()) {
             rows.add(ChoiceDialog.Row.item(L.s("Каталог не загружен"),
                     L.s("нажми «Модели и API» → обнови каталог"), ""));
@@ -662,8 +663,7 @@ public class SettingsActivity extends AppCompatActivity {
             switch (problem) {
                 case "cloud":
                     status.setTextColor(Ui.color(this, R.attr.nxWarn));
-                    status.setText(L.s("Облако не ответило — сказал голосом телефона. ")
-                            + L.s("Проверь интернет и ключ"));
+                    status.setText(L.s("Облако не ответило — сказал голосом телефона. Проверь интернет и ключ"));
                     break;
                 case "no_ru":
                     status.setTextColor(Ui.color(this, R.attr.nxWarn));
@@ -742,7 +742,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void renderTts() {
         ttsSel.setText(ttsValue == null || ttsValue.isEmpty()
-                ? L.s("Системный по умолчанию") : ttsValue + L.s("  ·  выбрано"));
+                ? L.s("Системный по умолчанию") : L.s("%s · выбрано", ttsValue));
     }
 
     // --------------------------------------------------------------- prompts
@@ -860,7 +860,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void setupVolume() {
         voiceVolumeSeek.setProgress(SettingsStore.voiceVolume(this));
-        voiceVolumeLabel.setText(L.s("Громкость: ") + SettingsStore.voiceVolume(this) + "%");
+        voiceVolumeLabel.setText(L.s("Громкость: %d%%", SettingsStore.voiceVolume(this)));
         voiceVolumeSeek.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(android.widget.SeekBar s, int v, boolean b) {
                 voiceVolumeLabel.setText(L.t(SettingsActivity.this, "Громкость: %d%%", v));
@@ -1127,7 +1127,7 @@ public class SettingsActivity extends AppCompatActivity {
     private void checkUpdatesSilently() {
         UpdateChecker.checkOnly(this, (msg, newer, apkUrl, name) -> {
             updateStatus.setText(newer
-                    ? msg + L.s(" — нажми «Проверить обновления», чтобы скачать")
+                    ? L.s("%s — нажми «Проверить обновления», чтобы скачать", msg)
                     : msg);
         });
     }
@@ -1208,20 +1208,20 @@ public class SettingsActivity extends AppCompatActivity {
     private void showChooserHelp() {
         new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(L.s("Как назначить Nexus Speak помощником"))
-                .setMessage(L.s("1. Нажми «Открыть выбор помощника».\n")
-                        + L.s("2. Выбери Nexus Speak (в некоторых прошивках — «Приложения по умолчанию → Помощник»).\n")
-                        + L.s("3. Зажми кнопку — откроется Нэксус.\n\n")
-                        + L.s("Если продолжает открываться другой ассистент: отключи его у него самого ")
-                        + L.s("(в настройках приложения — «запуск по кнопке», «по кнопке наушников»). ")
-                        + L.s("Список выбора Android показывает, только когда помощник не назначен."))
+                .setMessage(L.s("1. Нажми «Открыть выбор помощника».\n"
+                        + "2. Выбери Nexus Speak (в некоторых прошивках — «Приложения по умолчанию → Помощник»).\n"
+                        + "3. Зажми кнопку — откроется Нэксус.\n\n"
+                        + "Если продолжает открываться другой ассистент: отключи его у него самого "
+                        + "(в настройках приложения — «запуск по кнопке», «по кнопке наушников»). "
+                        + "Список выбора Android показывает, только когда помощник не назначен."))
                 .setPositiveButton(L.s("Понятно"), null)
                 .show();
     }
 
     private void testStt() {
         if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(this, L.s("Системное распознавание речи недоступно. ")
-                    + L.s("Установи «Речевые службы Google» (com.google.android.tts)"),
+            Toast.makeText(this, L.s("Системное распознавание речи недоступно. "
+                    + "Установи «Речевые службы Google» (com.google.android.tts)"),
                     Toast.LENGTH_LONG).show();
             return;
         }
@@ -1245,9 +1245,11 @@ public class SettingsActivity extends AppCompatActivity {
             @Override public void onError(int error) {
                 if (finished[0]) return;
                 finished[0] = true;
-                Toast.makeText(SettingsActivity.this, L.s("Ошибка распознавания: ") + error
-                        + (error == 7 ? L.s(" (нет сети)") : error == 9 ? L.s(" (нет разрешения)")
-                        : error == 5 ? L.s(" (ничего не услышал)") : ""), Toast.LENGTH_LONG).show();
+                Toast.makeText(SettingsActivity.this,
+                        L.s("Ошибка распознавания: %d%s", error,
+                                error == 7 ? L.s(" (нет сети)") : error == 9 ? L.s(" (нет разрешения)")
+                                        : error == 5 ? L.s(" (ничего не услышал)") : ""),
+                        Toast.LENGTH_LONG).show();
                 try { rec.destroy(); } catch (Throwable ignored) { }
             }
             @Override public void onPartialResults(android.os.Bundle b) { }
@@ -1257,7 +1259,7 @@ public class SettingsActivity extends AppCompatActivity {
                 java.util.ArrayList<String> r =
                         b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
                 String text = (r == null || r.isEmpty()) ? L.s("пусто") : r.get(0);
-                Toast.makeText(SettingsActivity.this, L.s("Услышал: ") + text, Toast.LENGTH_LONG).show();
+                Toast.makeText(SettingsActivity.this, L.s("Услышал: %s", text), Toast.LENGTH_LONG).show();
                 try { rec.destroy(); } catch (Throwable ignored) { }
             }
         });
@@ -1267,7 +1269,7 @@ public class SettingsActivity extends AppCompatActivity {
                 android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, L.isEn() ? "en-US" : "ru-RU");
         try { rec.startListening(i); } catch (Throwable e) {
-            Toast.makeText(this, L.s("Не смог запустить распознавание: ") + e.getMessage(),
+            Toast.makeText(this, L.s("Не смог запустить распознавание: %s", e.getMessage()),
                     Toast.LENGTH_LONG).show();
         }
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -1368,8 +1370,8 @@ public class SettingsActivity extends AppCompatActivity {
         TextView tv = findViewById(R.id.macrosStatus);
         java.util.List<Macros.Macro> list = Macros.list(this);
         if (list.isEmpty()) {
-            tv.setText(L.s("Макросов нет. Пример: «Домой» → open_app:youtube, volume:60. ")
-                    + L.s("Нексус выполнит его по фразе «Нексус, включи Домой»."));
+            tv.setText(L.s("Макросов нет. Пример: «Домой» → open_app:youtube, volume:60. "
+                    + "Нексус выполнит его по фразе «Нексус, включи Домой»."));
         } else {
             StringBuilder sb = new StringBuilder();
             for (Macros.Macro m : list) {
@@ -1478,8 +1480,8 @@ public class SettingsActivity extends AppCompatActivity {
         sb.append(mark(pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())))
                 .append(L.s(" Без ограничений батареи\n"));
         sb.append(mark(overlayGranted())).append(L.s(" Поверх других приложений (чтобы панель открывалась по слову из фона)\n"));
-        sb.append(L.s("\nГалочка — работает. Крестик — нет: нажми «Разрешить всё» ")
-                + L.s("или включи нужное в настройках телефона."));
+        sb.append(L.s("\nГалочка — работает. Крестик — нет: нажми «Разрешить всё» "
+                + "или включи нужное в настройках телефона."));
 
         new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(L.s("Доступ к телефону"))
@@ -1577,7 +1579,7 @@ public class SettingsActivity extends AppCompatActivity {
                 (text, err) -> {
                     if (isFinishing() || isDestroyed()) return;
                     if (err == null) {
-                        Toast.makeText(this, L.s("Работает. Ответ модели: ") + text,
+                        Toast.makeText(this, L.s("Работает. Ответ модели: %s", text),
                                 Toast.LENGTH_LONG).show();
                     } else {
                         new androidx.appcompat.app.AlertDialog.Builder(this)
@@ -1606,7 +1608,7 @@ public class SettingsActivity extends AppCompatActivity {
         } catch (Exception ignored) {
         }
         boolean stt = android.speech.SpeechRecognizer.isRecognitionAvailable(this);
-        voskStatus.setText(version + L.s("  ·  распознавание: ") + (stt ? L.s("системное") : L.s("недоступно")));
+        voskStatus.setText(L.s("%s · распознавание: %s", version, stt ? L.s("системное") : L.s("недоступно")));
         voskStatus.setTextColor(stt ? Ui.color(this, R.attr.nxTextDim) : Ui.color(this, R.attr.nxWarn));
         spendView.setText(CostTracker.todaySummary(this));
         renderTalkWindow();
@@ -1619,8 +1621,8 @@ public class SettingsActivity extends AppCompatActivity {
 
     private String talkWindowLabel(int sec) {
         if (sec <= 0) return L.s("Закрывать сразу после ответа");
-        if (sec < 60) return L.s("Ждать продолжения ") + sec + L.s(" сек");
-        return L.s("Ждать продолжения ") + (sec / 60) + L.s(" мин");
+        if (sec < 60) return L.s("Ждать продолжения %d сек", sec);
+        return L.s("Ждать продолжения %d мин", sec / 60);
     }
 
     private boolean liveTick = true;
@@ -1653,7 +1655,7 @@ public class SettingsActivity extends AppCompatActivity {
         String err = SettingsStore.p(this).getString("wakeErr", "");
         boolean running = WakeService.isRunningNow(this);
         if (running && err != null && !err.isEmpty()) {
-            tv.setText(L.s("Прослушка: работает, но ") + err);
+            tv.setText(L.s("Прослушка: работает, но %s", err));
             tv.setTextColor(Ui.color(this, R.attr.nxWarn));
         } else if (running) {
             tv.setText(L.s("Прослушка: работает · скажи «нэксус»"));
@@ -1681,7 +1683,7 @@ public class SettingsActivity extends AppCompatActivity {
             return;
         }
         if (running && err != null && !err.isEmpty()) {
-            tv.setText(L.s("Прослушка: работает, но ") + err);
+            tv.setText(L.s("Прослушка: работает, но %s", err));
             tv.setTextColor(Ui.color(this, R.attr.nxWarn));
         } else if (running) {
             tv.setText(L.s("Прослушка: работает · скажи «нэксус»"));
@@ -1698,17 +1700,17 @@ public class SettingsActivity extends AppCompatActivity {
         // v1.9.4: видно не только выбор, но и кто реально говорит
         String label;
         if (voice.isEmpty()) {
-            label = cloud.isEmpty() ? L.s("Авто (системный)") : L.s("Облачный: ") + CloudTts.voice(this);
+            label = cloud.isEmpty() ? L.s("Авто (системный)") : L.s("Облачный: %s", CloudTts.voice(this));
         } else {
             label = voice + (cloud.isEmpty() ? L.s(" · движок телефона") : L.s(" · облако перебивает!"));
         }
         voiceSel.setText(label);
         int rate = SettingsStore.ttsRate(this);
-        rateSel.setText(rate == 100 ? L.s("Обычная") : rate < 100 ? L.s("Медленнее (") + rate + "%)"
-                : L.s("Быстрее (") + rate + "%)");
+        rateSel.setText(rate == 100 ? L.s("Обычная") : rate < 100 ? L.s("Медленнее (%d%%)", rate)
+                : L.s("Быстрее (%d%%)", rate));
         int pitch = SettingsStore.ttsPitch(this);
-        pitchSel.setText(pitch == 100 ? L.s("Обычный") : pitch < 100 ? L.s("Ниже (") + pitch + "%)"
-                : L.s("Выше (") + pitch + "%)");
+        pitchSel.setText(pitch == 100 ? L.s("Обычный") : pitch < 100 ? L.s("Ниже (%d%%)", pitch)
+                : L.s("Выше (%d%%)", pitch));
     }
 
     private void pickVoice() {
@@ -1756,7 +1758,7 @@ public class SettingsActivity extends AppCompatActivity {
         List<ChoiceDialog.Row> rows = new ArrayList<>();
         rows.add(ChoiceDialog.Row.header(L.s("Скорость речи")));
         for (int v : values) {
-            String label = v == 100 ? L.s("Обычная") : v < 100 ? L.s("Медленнее ") + v + "%" : L.s("Быстрее ") + v + "%";
+            String label = v == 100 ? L.s("Обычная") : v < 100 ? L.s("Медленнее %d%%", v) : L.s("Быстрее %d%%", v);
             boolean cur = SettingsStore.ttsRate(this) == v;
             rows.add(cur ? ChoiceDialog.Row.checked(label, null, String.valueOf(v))
                     : ChoiceDialog.Row.item(label, null, String.valueOf(v)));
@@ -1773,7 +1775,7 @@ public class SettingsActivity extends AppCompatActivity {
         List<ChoiceDialog.Row> rows = new ArrayList<>();
         rows.add(ChoiceDialog.Row.header(L.s("Тон голоса")));
         for (int v : values) {
-            String label = v == 100 ? L.s("Обычный") : v < 100 ? L.s("Ниже ") + v + "%" : L.s("Выше ") + v + "%";
+            String label = v == 100 ? L.s("Обычный") : v < 100 ? L.s("Ниже %d%%", v) : L.s("Выше %d%%", v);
             boolean cur = SettingsStore.ttsPitch(this) == v;
             rows.add(cur ? ChoiceDialog.Row.checked(label, null, String.valueOf(v))
                     : ChoiceDialog.Row.item(label, null, String.valueOf(v)));
@@ -1820,7 +1822,7 @@ public class SettingsActivity extends AppCompatActivity {
             } catch (Exception ignored) {
             }
             cv.setVisibility(View.VISIBLE);
-            cv.setText(L.s("⚠ Последний краш:\n") + tail + L.s("\n(тап — очистить)"));
+            cv.setText(L.s("⚠ Последний краш:\n%s\n(тап — очистить)", tail));
             cv.setOnClickListener(v2 -> {
                 crash.delete();
                 cv.setVisibility(View.GONE);
@@ -1908,7 +1910,7 @@ public class SettingsActivity extends AppCompatActivity {
             startActivity(Intent.createChooser(send,
                     L.s("Куда сохранить настройки (без API-ключей)")));
         } catch (Exception e) {
-            Toast.makeText(this, L.s("Ошибка экспорта: ") + e, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, L.s("Ошибка экспорта: %s", e), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -1959,7 +1961,7 @@ public class SettingsActivity extends AppCompatActivity {
                 Toast.makeText(this, L.s("Настройки импортированы"), Toast.LENGTH_SHORT).show();
                 recreate();
             } catch (Exception e) {
-                Toast.makeText(this, L.s("Ошибка импорта: ") + e, Toast.LENGTH_LONG).show();
+                Toast.makeText(this, L.s("Ошибка импорта: %s", e), Toast.LENGTH_LONG).show();
             }
         }
     }

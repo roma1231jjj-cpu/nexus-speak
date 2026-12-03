@@ -2,6 +2,27 @@
 
 Прогон исправлений от 2.12.2026, ветка main. Всё, что помечено «исправлено», изменено в этом прогоне и проверено сборкой `./gradlew compileDebugJavaWithJavac testDebugUnitTest`.
 
+---
+
+# Ре-аудит после 1.10.10 (vc 63) — статус исправлений 1.10.11
+
+Второй прогон по итогам аудита 1.10.10. Проверено сборкой `:app:compileReleaseJavaWithJavac` и `apksigner verify`.
+
+1. **Cleartext + канал prompt injection через open_url по http** — решено владельцем: базу `network_security_config.xml` не сужать (нужна LAN-серверам 192.168.*), но на уровне кода приложение само не ходит по http наружу. Новая утилита `Net.isPlainHttpAllowed(host)`: резолвит хост через `InetAddress` и разрешает открытый трафик только loopback (127/8, ::1) и приватным IPv4 (10/8, 172.16/12, 192.168/16); на главном потоке DNS-резолв запрещён Android, там имя (не литерал IP) даёт отказ. Применено: `LlmClient.insecureUrl` (чат, vision, каталог, импорт настроек), `WebTools.validate` (http — только локальная сеть, редиректы перепроверяются на каждом хопе; https-путь сохраняет прежний SSRF-запрет локальных/зарезервированных адресов), `EdgeTts`/`CloudTts.checkUrl` (ws/ws http). `ModelCatalog.fetch` перенёс пре-проверку внутрь фонового потока. README RU/EN описывают семантику.
+2. **Три строки без перевода** — проверено: ключи уже в `i18n_en.json` с релиза 1.10.10 («Без «Журнала звонков»…», «Без доступа к контактам…», «Edge отклонил запрос (HTTP %s)…»); мёртвый ключ-фрагмент «Edge отклонил запрос (HTTP » удалён. Дополнительно найдены и переведены 5 строк обновлений с полной склейкой (подпись APK, контрольная сумма), ключи-фрагменты заменены целыми.
+3. **Конкатенация L.s + …** — исправлено. Все оставшиеся ~49 мест переведены на шаблоны `L.s(fmt, args)` (UpdateChecker, SettingsActivity, ChatActivity, MainActivity, SessionStore, InstallResultReceiver); в `i18n_en.json` добавлены 49 новых ключей-шаблонов, 56 устаревших ключей-фрагментов удалены. Скрипт-проверка: 0 строк без ключа, 0 расхождений %s/%d между RU и EN.
+4. **Log.d("NexusTts") в logcat** — проверено: фикс 1.10.10 доехал (`CloudTts`, обёрнуто в `BuildConfig.DEBUG`); дополнительно обёрнут оставшийся `Log.w("NexusTts", …)` в `TtsSpeaker`.
+5. **ModelCatalog: vision по имени** — сужено дополнительно: gemini больше не «всё подряд» — только версии 1.5+ и 2.x (gemini-1.0/pro — нет); gpt-4-turbo добавлен, gpt-4o остался; claude-правило 1.10.10 сохранено; общий флаг «vision» в имени по-прежнему работает.
+6. **Macros.wait** — проверено: фикс 1.10.10 доехал (цикл ≤100 мс, `cancelWait()` из `cancelPendingRequest`/`onAbort`).
+7. **Блокировка Edge в CloudTts** — проверено: `blockEdge()` вызывается только через `TtsProbe.edgeRefusal` (Refused 401/403/404, forbidden/unauthorized); таймаут и обрыв сети не блокируют (в обоих местах вызова: probe и synth).
+8. **MODIFY_AUDIO_SETTINGS** — проверено, используется: `BeepMuter` (в т.ч. `AudioManager.setMode`), `DeviceTools.volume`, `AutoAnswer` (громкая связь), `WakeService`. Оставлено в манифесте и в README.
+9. **Ручной ввод провайдера __custom** — проверено: `askCustomProvider` сохраняет адрес через `applyProvider` (запись в настройки, сброс чужого ключа, загрузка моделей) — работает.
+10. **catch (Throwable ignored)** — сужено: топ-10 опасных мест заменены на `Log.debug` (в DEBUG пишется в crash.log с пометкой [debug]) + осмысленный fallback: `AutoAnswer` (чтение контактов белого списка, acceptRingingCall, громкая связь, завершение звонка), `Backup` (сбор, внутренний файл, публичный файл, восстановление), `TtsSpeaker` (скорость/тон), `WakeService` (полноэкранное уведомление прослушки). Остаток (~120 мест) — фоновые guards закрытия/ресурсов, не влияет на данные.
+11. **docs/BUGS_AUDIT.md** — подтверждено: файл в `docs/`, закоммичен (с 1.10.9); раздел статуса обновлён этим блоком.
+12. **Ветка arena/a891bda5-nexus-speak** — пересоздана от текущего main (`push origin main:refs/heads/arena/a891bda5-nexus-speak` после удаления старой).
+
+Остаток «catch (Throwable ignored)» считается фоновым и чинится по мере касания кода.
+
 ## Критично
 
 1. **Локальный сервер в домашней сети не работает** — исправлено. `app/src/main/res/xml/network_security_config.xml`: `base-config cleartextTrafficPermitted="true"` (Android не умеет диапазоны IP, сеть доверенная, HTTPS не запрещён). README.md/README.en.md описывают решение, обещание 1.8.0 («http только для локальной сети») помечено обновлением 1.10.9.

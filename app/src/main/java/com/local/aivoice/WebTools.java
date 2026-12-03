@@ -85,7 +85,7 @@ public final class WebTools {
         for (int hop = 0; hop < 4; hop++) {
             validate(next);
             Request req = new Request.Builder().url(next)
-                    .header("User-Agent", "NexusSpeak/1.10.8 (Android)")
+                    .header("User-Agent", "NexusSpeak/1.10.11 (Android)")
                     .build();
             try (Response r = HTTP.newCall(req).execute()) {
                 int code = r.code();
@@ -120,7 +120,11 @@ public final class WebTools {
         throw new Exception("слишком много редиректов");
     }
 
-    /** Rejects userinfo, localhost, private, link-local and multicast targets (SSRF). */
+    /**
+     * SSRRF-политика: по http:// доступны только loopback и частные IPv4
+     * (локальные серверы), всё остальное — только по https. Для https держим
+     * прежний запрет локальных/зарезервированных адресов.
+     */
     private static void validate(String url) throws Exception {
         HttpUrl parsed = HttpUrl.parse(url);
         if (parsed == null) throw new Exception("битый адрес");
@@ -132,9 +136,12 @@ public final class WebTools {
             throw new Exception("ссылка содержит логин");
         }
         String host = parsed.host().toLowerCase(java.util.Locale.ROOT);
-        if (host.equals("localhost") || host.endsWith(".localhost")
-                || host.endsWith(".local") || host.endsWith(".internal")) {
-            throw new Exception("локальные адреса запрещены");
+        if ("http".equals(scheme)) {
+            if (!Net.isPlainHttpAllowed(host)) {
+                throw new Exception("по http:// доступны только адреса локальной сети "
+                        + "— для интернета используйте https://");
+            }
+            return;
         }
         for (InetAddress a : InetAddress.getAllByName(host)) {
             if (a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress()

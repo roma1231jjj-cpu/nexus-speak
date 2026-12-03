@@ -25,14 +25,15 @@ public final class ModelCatalog {
     public interface Cb { void onDone(List<Info> models, String error); }
 
     public static void fetch(String url, String key, Cb cb) {
-        // Каталог идёт с тем же ключом, что и чат: открытый http:// вне локальной
-        // сети здесь так же недопустим, как и в LlmClient.
-        String insecure = LlmClient.insecureUrl(url);
-        if (insecure != null) {
-            cb.onDone(null, insecure);
-            return;
-        }
         new Thread(() -> {
+            // Каталог идёт с тем же ключом, что и чат: открытый http:// вне
+            // локальной сети так же недопустим, как и в LlmClient. Проверка —
+            // внутри фонового потока: она резолвит хост, на главном нельзя.
+            String insecure = LlmClient.insecureUrl(url);
+            if (insecure != null) {
+                post(cb, null, insecure);
+                return;
+            }
             List<Info> out = new ArrayList<>();
             try {
                 OkHttpClient http = new OkHttpClient.Builder()
@@ -88,14 +89,10 @@ public final class ModelCatalog {
                         }
                         if (in == null) {
                             // fallback heuristic: только имена с гарантированным
-                            // приёмом картинок; «claude» без версии ловил claude-2,
-                            // который картинки не принимает
+                            // приёмом картинок. «claude» без версии ловил claude-2,
+                            // «любой gemini» — gemini-1.0, который картинок не берёт.
                             String idl = f.id.toLowerCase(java.util.Locale.ROOT);
-                            boolean claudeVision = (idl.contains("claude-3") || idl.contains("claude-4")
-                                    || idl.contains("claude-opus") || idl.contains("claude-sonnet")
-                                    || idl.contains("claude-haiku")) && !idl.contains("instant");
-                            f.image = idl.contains("vision") || idl.contains("gemini")
-                                    || idl.contains("gpt-4o") || claudeVision;
+                            f.image = visionByName(idl);
                         }
                         JSONObject pr = m.optJSONObject("pricing");
                         if (pr == null && m.optJSONObject("top_provider") != null) {
@@ -123,6 +120,35 @@ public final class ModelCatalog {
                 post(cb, null, String.valueOf(e));
             }
         }).start();
+    }
+
+    /** эвристика vision по имени модели — только семейства с гарантированным приёмом картинок */
+    private static boolean visionByName(String idl) {
+        if (idl == null || idl.isEmpty()) return false;
+        if (idl.contains("vision")) return true;
+        // claude: только 3.x/4.x и opus/sonnet/haiku (не instant)
+        boolean claude = (idl.contains("claude-3") || idl.contains("claude-4")
+                || idl.contains("claude-opus") || idl.contains("claude-sonnet")
+                || idl.contains("claude-haiku")) && !idl.contains("instant");
+        if (claude) return true;
+        // gemini: с версии 1.5 и все 2.x; старый gemini-1.0/pro — нет
+        if (idl.startsWith("gemini") || idl.contains("gemini-")) {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("gemini[-_]?(\\d+)(?:[._](\\d+))?").matcher(idl);
+            if (m.find()) {
+                try {
+                    int major = Integer.parseInt(m.group(1));
+                    int minor = m.group(2) == null ? -1 : Integer.parseInt(m.group(2));
+                    if (major > 1) return true;
+                    if (major == 1 && minor >= 5) return true;
+                } catch (NumberFormatException ignored) {
+                }
+                return false;
+            }
+            return false;
+        }
+        // openai: gpt-4o (любой) и gpt-4-turbo принимают картинки
+        return idl.contains("gpt-4o") || idl.contains("gpt-4-turbo");
     }
 
     private static double parse(String s) {

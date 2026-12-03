@@ -254,7 +254,7 @@ public final class SessionStore {
         if (ts <= 0) return "";
         long now = System.currentTimeMillis();
         if (now - ts < 60_000) return L.s("только что");
-        if (now - ts < 3_600_000) return (now - ts) / 60_000 + L.s(" мин назад");
+        if (now - ts < 3_600_000) return L.s("%d мин назад", (now - ts) / 60_000);
         if (now - ts < 86_400_000) {
             return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts));
         }

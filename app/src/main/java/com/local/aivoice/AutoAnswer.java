@@ -86,7 +86,8 @@ public final class AutoAnswer {
             cur = c.getContentResolver().query(uri,
                     new String[]{ContactsContract.PhoneLookup._ID}, null, null, null);
             return cur != null && cur.moveToFirst();
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            Log.debug(c, "белый список: не прочитал контакты", t);
             return false;
         } finally {
             if (cur != null) try { cur.close(); } catch (Throwable ignored) {}
@@ -111,7 +112,8 @@ public final class AutoAnswer {
             answeredByUs = true;
 
             main.postDelayed(() -> {
-                try { am.setSpeakerphoneOn(true); } catch (Throwable ignored) {}
+                try { am.setSpeakerphoneOn(true); }
+                catch (Throwable t) { Log.debug(c, "громкая связь не включилась", t); }
                 String greeting = SettingsStore.callGreeting(c);
                 shutdownGreeting();
                 greetingTts = new TtsSpeaker(c, SettingsStore.ttsEngine(c),
@@ -125,7 +127,8 @@ public final class AutoAnswer {
                 };
                 main.postDelayed(hangupTimer, 20000);
             }, 1200);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            Log.debug(c, "не принял входящий звонок", t);
         }
     }
 
@@ -150,7 +153,8 @@ public final class AutoAnswer {
                 return;
             }
             tm.endCall();
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            Log.debug(c, "не удалось завершить звонок", t);
         } finally {
             answeredByUs = false;
             shutdownGreeting();

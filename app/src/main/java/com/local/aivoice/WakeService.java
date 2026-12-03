@@ -531,7 +531,8 @@ public class WakeService extends Service {
                     .setAutoCancel(true)
                     .build();
             nm.notify(45, n);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            Log.debug(this, "не показали полноэкранное уведомление прослушки", t);
         }
     }
 

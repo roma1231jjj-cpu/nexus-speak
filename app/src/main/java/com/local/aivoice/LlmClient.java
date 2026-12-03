@@ -123,6 +123,7 @@ public class LlmClient {
      * http://10.0.0.1:80@evil.com проходила проверку «начинается с частного IP»,
      * хотя реальным хостом был evil.com. Разбор URI плюс запрет userinfo
      * закрывают такие адреса, а также IPv6 и нестандартные порты.
+     * Диапазоны и резолв хоста — общий метод {@link Net#isPlainHttpAllowed}.
      */
     public static String insecureUrl(String url) {
         String raw = url == null ? "" : url.trim();
@@ -150,23 +151,9 @@ public class LlmClient {
         }
         // https защищает канал до любого хоста; дальше проверяем только http.
         if (scheme.equalsIgnoreCase("https")) return null;
-        host = host.toLowerCase(java.util.Locale.ROOT);
-        if (host.equals("localhost") || host.endsWith(".local")
-                || host.equals("::1") || host.equals("0:0:0:0:0:0:0:1")) return null;
-        // частные диапазоны 10/8, 172.16/12, 192.168/16, 127/8
-        String[] p = host.split("\\.");
-        if (p.length == 4) {
-            try {
-                int a = Integer.parseInt(p[0]);
-                int b = Integer.parseInt(p[1]);
-                if (a == 10 || a == 127) return null;
-                if (a == 192 && b == 168) return null;
-                if (a == 172 && b >= 16 && b <= 31) return null;
-            } catch (NumberFormatException ignored) {
-            }
-        }
-        return L.s("Адрес без шифрования (http://) разрешён только для локальной сети. "
-                + "Для интернета нужен https://");
+        // единая политика: http — только loopback и частные IPv4, хост резолвится
+        if (!Net.isPlainHttpAllowed(host)) return Net.plainHttpRejection();
+        return null;
     }
 
     private static int safeSize(List<String[]> messages) {

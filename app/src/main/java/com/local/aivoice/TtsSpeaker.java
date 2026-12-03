@@ -105,7 +105,8 @@ public class TtsSpeaker {
                     // Теперь фраза остаётся в pendingText, её озвучит onInit().
                     problem = "cloud";
                     cloudError = error;
-                    if (error != null) android.util.Log.w("NexusTts", "cloud: " + error);
+                    if (error != null && BuildConfig.DEBUG)
+                        android.util.Log.w("NexusTts", "cloud: " + error);
                     main.post(() -> {
                         if (cloud != null) { cloud.shutdown(); cloud = null; }
                         init();
@@ -369,7 +370,8 @@ public class TtsSpeaker {
             try {
                 t.setSpeechRate(Math.max(0.5f, Math.min(1.6f, ratePct / 100f)));
                 t.setPitch(Math.max(0.5f, Math.min(1.8f, pitchPct / 100f)));
-            } catch (Throwable ignored) {
+            } catch (Throwable ex) {
+                Log.debug(ctx, "TTS: не применил скорость/тон", ex);
             }
             t.setOnUtteranceProgressListener(progressListener);
 

@@ -117,8 +117,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void askOverlay() {
-        Toast.makeText(this, L.s("Без этого разрешения Нэксус не сможет открыть панель ")
-                + L.s("по слову «нэксус», когда приложение свёрнуто"), Toast.LENGTH_LONG).show();
+        Toast.makeText(this, L.s("Без этого разрешения Нэксус не сможет открыть панель по слову «нэксус», когда приложение свёрнуто"), Toast.LENGTH_LONG).show();
         try {
             startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:" + getPackageName())));

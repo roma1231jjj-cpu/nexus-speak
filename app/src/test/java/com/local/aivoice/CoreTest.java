@@ -65,8 +65,12 @@ public class CoreTest {
     }
 
     @Test
-    public void webToolsRefuseLocalAndFileTargets() {
-        assertTrue(WebTools.openUrl("http://127.0.0.1/secret").contains("локальные"));
+    public void webToolsHttpPolicy() {
+        // открытый http наружу — отказ с советом перейти на https
+        assertTrue(WebTools.openUrl("http://example.com/").contains("https"));
+        // loopback политикой разрешён — ошибка будет сетевая, а не «локальные адреса»
+        String loop = WebTools.openUrl("http://127.0.0.1:9/x");
+        assertFalse(loop.contains("локальной сети"));
         assertTrue(WebTools.openUrl("file:///data/local/tmp/x").contains("не буду"));
     }
 

@@ -245,8 +245,7 @@ public class ChatActivity extends AppCompatActivity {
         String ttl = s == null ? "" : s.title;
         title.setText(isDefaultTitle(ttl) ? L.s("Чат") : ttl);
         if (s == null || s.messages.isEmpty()) {
-            addHint(L.s("Напиши сообщение — Нексус ответит. Работают голосовые команды, ")
-                    + L.s("поиск, будильники и макросы."));
+            addHint(L.s("Напиши сообщение — Нексус ответит. Работают голосовые команды, поиск, будильники и макросы."));
             addChips();
             return;
         }
@@ -428,8 +427,7 @@ public class ChatActivity extends AppCompatActivity {
         rows.add(ChoiceDialog.Row.item(L.s("＋  Новый диалог"), L.s("начать с чистого листа"), "@new"));
         String cur = SessionStore.current(this) == null ? "" : SessionStore.current(this).id;
         for (SessionStore.Session s : SessionStore.list(this)) {
-            String sub = SessionStore.prettyTime(s.updatedAt)
-                    + "  ·  " + s.messages.size() + L.s(" сообщ.");
+            String sub = L.s("%1$s · %2$d сообщ.", SessionStore.prettyTime(s.updatedAt), s.messages.size());
             rows.add(s.id.equals(cur)
                     ? ChoiceDialog.Row.checked(s.title, sub, s.id)
                     : ChoiceDialog.Row.item(s.title, sub, s.id));

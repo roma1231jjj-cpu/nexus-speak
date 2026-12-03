@@ -134,25 +134,23 @@ public final class UpdateChecker {
                         cur = String.valueOf(local);
                     }
                     if (remote <= local) {
-                        postCheck(cb, L.s("У тебя последняя версия (") + cur + ")",
+                        postCheck(cb, L.s("У тебя последняя версия (%s)", cur),
                                 false, null, null, null, allowDownload);
                     } else if (apk.isEmpty()) {
-                        postCheck(cb, L.s("Новая версия ") + name
-                                        + L.s(" есть, но в update.json нет ссылки на APK — обновление не предлагаю"),
+                        postCheck(cb, L.s("Новая версия %s есть, но в update.json нет ссылки на APK — обновление не предлагаю", name),
                                 false, null, null, null, allowDownload);
                     } else if (!isSha256(sha)) {
                         // пустой или битый хеш — не «просто предупреждение», а отказ
-                        postCheck(cb, L.s("Новая версия ") + name
-                                        + L.s(" есть, но в update.json нет корректной контрольной суммы — "
-                                        + "обновление без контрольной суммы не устанавливаю"),
+                        postCheck(cb, L.s("Новая версия %s есть, но в update.json нет корректной контрольной суммы — "
+                                        + "обновление без контрольной суммы не устанавливаю", name),
                                 false, null, null, null, allowDownload);
                     } else {
-                        postCheck(cb, L.s("Доступна новая версия ") + name,
+                        postCheck(cb, L.s("Доступна новая версия %s", name),
                                 true, apk, name, sha.toLowerCase(Locale.ROOT), allowDownload);
                     }
                 }
             } catch (Exception e) {
-                postCheck(cb, L.s("Не удалось проверить: ") + e, false, null, null, null, allowDownload);
+                postCheck(cb, L.s("Не удалось проверить: %s", e), false, null, null, null, allowDownload);
             }
         }).start();
     }
@@ -238,8 +236,8 @@ public final class UpdateChecker {
                     if (!expected.equals(actual)) {
                         deleteQuietly(tmp);
                         postDone(cb, null, name, L.s("Контрольная сумма не совпала — файл удалён, "
-                                + "обновление отменено (ожидалось ") + shortHash(expected)
-                                + L.s(", получено ") + shortHash(actual) + ")");
+                                + "обновление отменено (ожидалось %s, получено %s)",
+                                shortHash(expected), shortHash(actual)));
                         return;
                     }
                     if (tmp.length() < MIN_APK_BYTES) {
@@ -300,8 +298,8 @@ public final class UpdateChecker {
 
             if (android.os.Build.VERSION.SDK_INT >= 26
                     && !c.getPackageManager().canRequestPackageInstalls()) {
-                Toast.makeText(c, L.s("Разреши Nexus Speak установку приложений — и обновление ")
-                        + L.s("поставится само"), Toast.LENGTH_LONG).show();
+                Toast.makeText(c, L.s("Разреши Nexus Speak установку приложений — и обновление поставится само"),
+                        Toast.LENGTH_LONG).show();
                 try {
                     c.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:" + c.getPackageName()))
@@ -315,7 +313,7 @@ public final class UpdateChecker {
             doInstall(c, apk);
         } catch (Throwable t) {
             Log.crash(c, t);
-            Toast.makeText(c, L.s("Не смог открыть установщик: ") + t.getClass().getSimpleName(),
+            Toast.makeText(c, L.s("Не смог открыть установщик: %s", t.getClass().getSimpleName()),
                     Toast.LENGTH_LONG).show();
         }
     }

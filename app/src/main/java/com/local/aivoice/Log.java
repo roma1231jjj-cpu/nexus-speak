@@ -32,5 +32,24 @@ public final class Log {
         }
     }
 
+    /**
+     * Отладочный журнал «непоняток» (сеть, БД, TTS, звонки): в release молчим,
+     * в debug дописываем в crash.log с пометкой [debug] — видно на экране
+     * «Последний краш» и не мешает разбору настоящих сбоев.
+     */
+    public static void debug(Context c, String what, Throwable t) {
+        if (!BuildConfig.DEBUG || c == null) return;
+        try {
+            StringWriter sw = new StringWriter();
+            if (t != null) t.printStackTrace(new PrintWriter(sw));
+            PrintWriter pw = new PrintWriter(
+                    new java.io.FileOutputStream(new File(c.getFilesDir(), "crash.log"), true));
+            pw.append("[debug] ").append(what).append(": ")
+                    .append(sw.toString()).append("\n");
+            pw.close();
+        } catch (Throwable ignored) {
+        }
+    }
+
     private Log() {}
 }

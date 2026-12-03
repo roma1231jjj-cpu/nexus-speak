@@ -23,7 +23,7 @@ public class InstallResultReceiver extends BroadcastReceiver {
                     c.startActivity(confirm);
                 } catch (Throwable t) {
                     Log.crash(c, t);
-                    Toast.makeText(c, L.s("Не удалось открыть установщик: ") + t,
+                    Toast.makeText(c, L.s("Не удалось открыть установщик: %s", t),
                             Toast.LENGTH_LONG).show();
                 }
             } else {
@@ -45,7 +45,7 @@ public class InstallResultReceiver extends BroadcastReceiver {
             String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             // сессия закончилась отказом — не оставляем «вечное» обновление на повтор
             finishPending(c);
-            Toast.makeText(c, L.s("Установка не удалась: ") + (msg == null ? status : msg),
+            Toast.makeText(c, L.s("Установка не удалась: %s", msg == null ? status : msg),
                     Toast.LENGTH_LONG).show();
         }
     }
