@@ -12,7 +12,9 @@
 
 | Midnight | Frost | Graphite |
 |---|---|---|
-| <img src="docs/en-settings-midnight.png" width="240" alt="Midnight settings" /> | <img src="docs/en-settings-frost.png" width="240" alt="Frost settings" /> | <img src="docs/en-main-graphite.png" width="240" alt="Graphite main screen" /> |
+| <img src="docs/en-settings-midnight.png" width="240" alt="Midnight settings" /> | <img src="docs/en-settings-frost.png" width="240" alt="Frost settings" /> | <img src="docs/en-settings-graphite.png" width="240" alt="Graphite settings" /> |
+
+Главный экран в графитовой теме (EN): [docs/en-main-graphite.png](docs/en-main-graphite.png). Скриншоты генерируются задачей `./gradlew app:shots` из реального интерфейса.
 
 ## English
 
@@ -30,7 +32,7 @@
 
 **Privacy:** the app talks to the LLM provider you configure and to the TTS engine selected in Settings. Cloud TTS is on by default: answer text is sent to the free Google Translate voice; pick the system voice for offline speech. API keys are encrypted with Android Keystore (AES-GCM) in the app's private preferences and are excluded from every backup file.
 
-**Screenshots above** are the app itself: Settings in Midnight, Settings in Frost and the main screen in Graphite, interface switched to English.
+**Screenshots above** are the app itself: Settings in Midnight, in Frost and in Graphite (main screen in Graphite linked above), interface switched to English.
 
 **Themes:** three named palettes, switched in Settings → «Тема / Theme» — **Midnight** (black + violet #8B5CF6), **Frost** (white + blue #2563EB) and **Graphite** (graphite + mint #46D39A). The choice is applied instantly with `recreate()`, never restarts the app, and follows the whole interface: main screen, assistant panel, chat, settings, dialogs, status bar and system widget tints.
 
@@ -72,8 +74,8 @@ Polza.ai · OpenRouter · OpenAI · DeepSeek · Groq · Mistral · Together AI �
 
 ```json
 {
-  "versionCode": 61,
-  "versionName": "1.10.8",
+  "versionCode": 64,
+  "versionName": "1.10.11",
   "apkUrl": "https://…/Nexus.apk",
   "sha256": "64 шестнадцатеричных символа — SHA-256 от APK",
   "notes": "что нового"
@@ -196,7 +198,7 @@ gradle assembleRelease
 
 Java-only, без Compose. `minSdk 33`, `targetSdk 34`. Флаг `-Plowapi` опускает `minSdk` до 28 — только для старого эмулятора и скриншотов, в релиз такое не идёт.
 
-Структура репозитория: `app/` — приложение (код в `app/src/main/java/com/local/aivoice`), `docs/` — скриншоты, `update.json` — манифест автообновления.
+Структура репозитория: `app/` — приложение (код в `app/src/main/java/com/local/aivoice`), `docs/` — скриншоты и аудит (`BUGS_AUDIT.md`), `update.json` — манифест автообновления.
 
 ### Подписанный релиз
 
@@ -227,6 +229,20 @@ keyPassword=…
 - Токены тратятся на каждый запрос, включая шутки и погоду.
 
 ## Что нового
+
+**1.10.11 — ре-аудит сети и переводов**
+- Наружу приложение больше не ходит по открытому `http`: единая проверка `Net.isPlainHttpAllowed` стоит у LLM-клиента, облачной озвучки и чтения веб-страниц (`open_url`) — открытый трафик только к loopback и частным IPv4 (10.x, 172.16–31.x, 192.168.x), интернет и редиректы — только `https`, проверка на каждом хопе (канал prompt injection через `open_url` закрыт). LAN-серверы (LM Studio/Ollama в домашней сети) по-прежнему работают.
+- Все оставшиеся склейки строк переведены на шаблоны i18n (`L.s(fmt, args)`): английский порядок слов корректен везде, 49 новых ключей-шаблонов, 56 устаревших удалены. Английский UI переведён полностью.
+- Эвристика vision-моделей сужена: gemini — только 1.5+/2.x, добавлен gpt-4-turbo; «Макрос → wait» прерывается «стоп» мгновенно; Edge-озвучка блокируется только на явный отказ сервера (401/403/404), таймаут не считается.
+- Топ-10 опасных тихих ошибок (контакты, звонки, резервные копии, TTS) пишутся в журнал в debug-сборке.
+- Полный аудит по пунктам — [docs/BUGS_AUDIT.md](docs/BUGS_AUDIT.md). Генератор скриншотов — задача `./gradlew app:shots` (ShotTest не входит в обычные тесты).
+
+**1.10.10 — домашняя сеть, звонки, согласие на гео**
+- Локальные серверы в домашней сети заработали: `network_security_config` разрешает открытый трафик (Android не умеет диапазоны IP 192.168.*); сеть считается доверенной, HTTPS не запрещён.
+- Двойные озвучки устранены (гонки в очереди фраз: busy-флаг сбрасывается только по совпадению utteranceId); звонки в очереди объявлений озвучиваются немедленно, без паузы до 1,2 с.
+- Разрешения звонков — с объяснениями: автоответчик прямо говорит, какие разрешения нужны и что без доступа к контактам белый список не работает; номер звонителя приходит только вместе с `READ_CALL_LOG` (без журнала — «неизвестный номер»).
+- Геопозиция уходит модели только по отдельному согласию — галочка «Разрешить геопозицию».
+- Удаление сессий не трогает активную; «clear» с фразой удаляет только её.
 
 **1.10.9 — правки второго аудита**
 - Локальный сервер в домашней сети заработал: `network_security_config` разрешает открытый трафик для всей сети (Android не умеет диапазоны IP 192.168.*); сеть считается доверенной, HTTPS не запрещён.
@@ -357,7 +373,7 @@ keyPassword=…
 **1.8.1 (фикс)** — панель ассистента растёт вместе с историей сообщений (раньше она оставалась высотой в одну строку), экран запуска больше не запускает анимации впустую, уведомления удаляются из списка по key а не по ссылке, `WebTools`/макросы открывают только http(s), свой промпт сохраняется при переключении на встроенный, модели с пробелами по краям больше не ломают запрос.
 
 **1.8.0 (фикс)** — закрыто 38 подтверждённых багов из аудита: типизированный `startForeground` и try/catch (падения на Android 14), будильник с разрешением SET_ALARM, скриншот с типом mediaProjection, панель больше не прячет историю, в голосовом режиме применяются скорость/тон/голос из настроек, убираются все варианты wake-слова, модель запроса нормализуется. Резервная копия больше не выносит API-ключи в «Загрузки» и не плодит дубли, экспорт без ключей, http разрешён только для локальной сети, добавлена геолокация в запрос разрешений. «Выключить» в шторке реально выключает прослушку, сторож wake-распознавателя снова работает, озвучка не залипает на две минуты после паузы, в чате нет дубля реплики, чистка истории не портит текст, окно разговора продлевается. Мёртвые сервисы и заглушка-распознаватель удалены.
-> Обновление 1.10.9: ограничение «http только для локальной сети» пересмотрено — Android не умеет разрешать диапазоны IP (192.168.*), поэтому cleartext включён для всей сети: приложение личное, ходит в основном к локальным LM Studio/Ollama в доверенной домашней сети, HTTPS не запрещён.
+> Обновление 1.10.9–1.10.11: Android не умеет разрешать диапазоны IP (192.168.*), поэтому системно cleartext разрешён для всей сети, но в 1.10.11 код приложения сужен: по `http://` Нэксус ходит только к loopback и частным IPv4 (`Net.isPlainHttpAllowed`), наружу — только `https`.
 
 **1.7.4 (фикс)** — настоящее лечение «микрофон занят»: распознаватель больше не пересоздаётся на каждый круг (это и давало BUSY), панель ассистента жёстко забирает микрофон у прослушки и возвращает его после закрытия.
 
@@ -389,4 +405,4 @@ keyPassword=…
 
 ## Сборка из исходников
 
-Проект целиком лежит в этом репозитории: `app/` — Android-приложение (Java 17, Gradle 8.7 через wrapper), `docs/` — скриншоты, `update.json` — манифест автообновления. Команды сборки и настройка подписи — в разделе [«Сборка»](#сборка). Готовые сборки — в разделе Releases.
+Проект целиком лежит в этом репозитории: `app/` — Android-приложение (Java 17, Gradle 8.7 через wrapper), `docs/` — скриншоты и аудит (`BUGS_AUDIT.md`), `update.json` — манифест автообновления. Команды сборки и настройка подписи — в разделе [«Сборка»](#сборка). Готовые сборки — в разделе Releases.

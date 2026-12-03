@@ -11,6 +11,12 @@ A voice assistant for Android that talks to **your own** AI provider. Wake word,
 
 **Русская версия:** [README.md](README.md) · **Screenshots:** [docs/](docs)
 
+| Midnight | Frost | Graphite |
+|---|---|---|
+| <img src="docs/en-settings-midnight.png" width="240" alt="Midnight settings" /> | <img src="docs/en-settings-frost.png" width="240" alt="Frost settings" /> | <img src="docs/en-settings-graphite.png" width="240" alt="Graphite settings" /> |
+
+The main screen in Graphite: [docs/en-main-graphite.png](docs/en-main-graphite.png). Screenshots are generated from the real interface by `./gradlew app:shots`.
+
 ## Table of contents
 
 - [Install](#install)
@@ -52,8 +58,8 @@ The app talks to the LLM provider you chose and to the TTS engine selected in Se
 
 ```json
 {
-  "versionCode": 61,
-  "versionName": "1.10.8",
+  "versionCode": 64,
+  "versionName": "1.10.11",
   "apkUrl": "https://…/Nexus.apk",
   "sha256": "64 hex characters — SHA-256 of the APK",
   "notes": "what's new"
@@ -167,7 +173,7 @@ gradle assembleRelease
 
 Java only, no Compose. `minSdk 33`, `targetSdk 34`. The `-Plowapi` flag lowers `minSdk` to 28 for an old emulator and screenshots only — never for a release.
 
-Repository layout: `app/` — the Android app (code in `app/src/main/java/com/local/aivoice`), `docs/` — screenshots, `update.json` — the auto-update manifest.
+Repository layout: `app/` — the Android app (code in `app/src/main/java/com/local/aivoice`), `docs/` — screenshots and the audit log (`BUGS_AUDIT.md`), `update.json` — the auto-update manifest.
 
 ### Signed release
 
@@ -199,6 +205,20 @@ The release build uses only your own key and stops with an error without one; it
 - Edge neural voices respond 403 from Russia; the app remembers that for a day and uses the phone engine instead of wasting 12 seconds per phrase.
 
 ## What's new
+
+**1.10.11 — network and string-template re-audit**
+- The app no longer talks plain `http` to the outside: one shared check (`Net.isPlainHttpAllowed`) guards the LLM client, cloud TTS and web page reading (`open_url`) — cleartext is allowed only for loopback and private IPv4 (10.x, 172.16–31.x, 192.168.x); the internet and redirects are `https`-only, re-validated on every hop (closes the prompt-injection channel through `open_url`). LAN servers (LM Studio / Ollama on the home network) keep working.
+- Every remaining string concatenation became an i18n template (`L.s(fmt, args)`): English word order is correct everywhere — 49 new template keys, 56 obsolete fragments removed. The English UI is fully translated.
+- The vision-model heuristic is narrowed (gemini only 1.5+/2.x, gpt-4-turbo added); “Macro → wait” is interrupted by “stop” instantly; Edge TTS is blocked only on an explicit server refusal (401/403/404), a timeout is not one.
+- The top 10 dangerous silent errors (contacts, calls, backups, TTS) are logged in debug builds.
+- Point-by-point audit: [docs/BUGS_AUDIT.md](docs/BUGS_AUDIT.md). Screenshots come from `./gradlew app:shots` (ShotTest is not part of the regular tests).
+
+**1.10.10 — home network, calls, location consent**
+- Local servers on the home network work: `network_security_config` allows cleartext (Android cannot whitelist IP ranges like 192.168.*); the network is trusted, HTTPS is not prohibited.
+- Double utterances are gone (races in the speech queue); queued call announcements are spoken immediately, without a pause of up to 1.2 s.
+- Call permissions come with explanations: the auto-answerer says plainly which permissions it needs and that the contact whitelist does not work without contacts; the caller's number arrives only together with `READ_CALL_LOG` (without the log — “unknown number”).
+- Location reaches the model only after a separate consent — the “Allow location” toggle.
+- Deleting sessions no longer touches the active one; “clear” with a phrase deletes only that one.
 
 **1.10.5 — two-way language switching**
 Language switching stopped being one-directional: EN→RU used to leave code-set strings in English because the source text was remembered already translated. Now any text is first reduced to the Russian original through a reverse dictionary and then translated to the current language — for layouts, code and `contentDescription` alike. Dialogues and your own messages are marked `L.keep()` and never translated. The “listen to Nexus” switch and dialog buttons are painted with theme colours (they were white on white), buttons are no longer all-caps, and the language switch is labelled Russian / English. Recognition and voice commands follow the UI language, with English “new chat”, “pause”, “be quiet” added. Splash is skippable by touch and capped at 2.6 s, the TTS check no longer freezes settings for three seconds, recognition timeout is released when the screen closes, and permissions are requested by button instead of all at once on start.
