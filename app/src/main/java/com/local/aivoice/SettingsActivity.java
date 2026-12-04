@@ -420,7 +420,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     private String subtitle(ModelCatalog.Info f) {
         StringBuilder sb = new StringBuilder();
-        if (f.image) sb.append("🖼  ");
+        if (f.image) sb.append("vision · ");
         String p = ModelCatalog.priceStr(f);
         sb.append(p.isEmpty() ? L.s("цена не указана") : p.trim());
         return sb.toString();
@@ -761,10 +761,10 @@ public class SettingsActivity extends AppCompatActivity {
                     : ChoiceDialog.Row.item(L.s(p.name), ellipsize(p.text, 90), "@user:" + p.name));
         }
         rows.add(ChoiceDialog.Row.header(L.s("Действия")));
-        rows.add(ChoiceDialog.Row.item(L.s("＋  Сохранить текущий текст как мой промпт"),
+        rows.add(ChoiceDialog.Row.item(L.s("Сохранить текущий текст как мой промпт"),
                 L.s("то, что сейчас в поле ниже"), "@save"));
         if (!mine.isEmpty()) {
-            rows.add(ChoiceDialog.Row.item(L.s("🗑  Удалить мой промпт…"),
+            rows.add(ChoiceDialog.Row.item(L.s("Удалить мой промпт…"),
                     L.s("выбрать и удалить"), "@delete"));
         }
         rows.add(ChoiceDialog.Row.item(L.s("↺  Вернуть стандартный характер"),
@@ -840,7 +840,8 @@ public class SettingsActivity extends AppCompatActivity {
         for (PromptTemplates.UserPrompt p : PromptTemplates.userList(this)) {
             if (p.name.equals(name)) mine = true;
         }
-        templateSel.setText(L.s(name) + (mine ? L.s("  ·  мой") : L.s("  ·  готовый")));
+        templateSel.setText(mine ? L.s("%s  ·  мой", L.s(name))
+                : L.s("%s  ·  готовый", L.s(name)));
     }
 
     private static String ellipsize(String s, int max) {
@@ -1236,9 +1237,13 @@ public class SettingsActivity extends AppCompatActivity {
                 if (finished[0]) return;
                 finished[0] = true;
                 Toast.makeText(SettingsActivity.this,
-                        L.s("Ошибка распознавания: %d%s", error,
-                                error == 7 ? L.s(" (нет сети)") : error == 9 ? L.s(" (нет разрешения)")
-                                        : error == 5 ? L.s(" (ничего не услышал)") : ""),
+                        error == 7
+                                ? L.s("Ошибка распознавания: %d (нет сети)", error)
+                                : error == 9
+                                ? L.s("Ошибка распознавания: %d (нет разрешения)", error)
+                                : error == 5
+                                ? L.s("Ошибка распознавания: %d (ничего не услышал)", error)
+                                : L.s("Ошибка распознавания: %d", error),
                         Toast.LENGTH_LONG).show();
                 try { rec.destroy(); } catch (Throwable ignored) { }
             }
@@ -1375,13 +1380,13 @@ public class SettingsActivity extends AppCompatActivity {
     private void showMacros() {
         java.util.List<ChoiceDialog.Row> rows = new java.util.ArrayList<>();
         rows.add(ChoiceDialog.Row.header(L.s("Макросы")));
-        rows.add(ChoiceDialog.Row.item(L.s("＋  Новый макрос"), L.s("имя + действия"), "@new"));
+        rows.add(ChoiceDialog.Row.item(L.s("Новый макрос"), L.s("имя + действия"), "@new"));
         for (Macros.Macro m : Macros.list(this)) {
             rows.add(ChoiceDialog.Row.item(m.name,
                     android.text.TextUtils.join(", ", m.actions), m.name));
         }
         rows.add(ChoiceDialog.Row.header(L.s("Действия")));
-        rows.add(ChoiceDialog.Row.item(L.s("🗑  Удалить макрос…"), null, "@del"));
+        rows.add(ChoiceDialog.Row.item(L.s("Удалить макрос…"), null, "@del"));
         ChoiceDialog.show(this, L.s("Макросы"), L.s("Поиск…"), rows, null, null, row -> {
             if ("@new".equals(row.value)) editMacro(null);
             else if ("@del".equals(row.value)) deleteMacro();
@@ -1450,7 +1455,7 @@ public class SettingsActivity extends AppCompatActivity {
         sb.append(mark(perm(Manifest.permission.RECORD_AUDIO))).append(L.s(" Микрофон (слушать)\n"));
         // Звонок и SMS приложение не выполняет само: открывает звонилку или
         // редактор с готовым текстом, отправляет человек. Разрешения не нужны.
-        sb.append("✓").append(L.s(" Звонки и SMS: только звонилка/редактор, отправляешь ты\n"));
+        sb.append(L.s(" Звонки и SMS: только звонилка/редактор, отправляешь ты\n"));
         sb.append(mark(perm(Manifest.permission.READ_CONTACTS))).append(L.s(" Контакты\n"));
         sb.append(mark(perm(Manifest.permission.READ_PHONE_STATE)
                 && perm(Manifest.permission.READ_CALL_LOG)))
@@ -1470,7 +1475,7 @@ public class SettingsActivity extends AppCompatActivity {
         sb.append(mark(pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())))
                 .append(L.s(" Без ограничений батареи\n"));
         sb.append(mark(overlayGranted())).append(L.s(" Поверх других приложений (чтобы панель открывалась по слову из фона)\n"));
-        sb.append(L.s("\nГалочка, работает. Крестик, нет: нажми «Разрешить всё» "
+        sb.append(L.s("\nда — работает, нет — не разрешено: нажми «Разрешить всё» "
                 + "или включи нужное в настройках телефона."));
 
         new androidx.appcompat.app.AlertDialog.Builder(this)
@@ -1513,7 +1518,7 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private String mark(boolean ok) {
-        return ok ? "✓" : "✗";
+        return ok ? L.s("да") : L.s("нет");
     }
 
     private void requestPerms() {
@@ -1692,7 +1697,9 @@ public class SettingsActivity extends AppCompatActivity {
         if (voice.isEmpty()) {
             label = cloud.isEmpty() ? L.s("Авто (системный)") : L.s("Облачный: %s", CloudTts.voice(this));
         } else {
-            label = voice + (cloud.isEmpty() ? L.s(" · движок телефона") : L.s(" · облако перебивает!"));
+            label = cloud.isEmpty()
+                    ? L.s("%s · движок телефона", voice)
+                    : L.s("%s · облако перебивает!", voice);
         }
         voiceSel.setText(label);
         int rate = SettingsStore.ttsRate(this);
@@ -1812,7 +1819,7 @@ public class SettingsActivity extends AppCompatActivity {
             } catch (Exception ignored) {
             }
             cv.setVisibility(View.VISIBLE);
-            cv.setText(L.s("⚠ Последний краш:\n%s\n(тап, очистить)", tail));
+            cv.setText(L.s("Последний краш:\n%s\n(тап, очистить)", tail));
             cv.setOnClickListener(v2 -> {
                 crash.delete();
                 cv.setVisibility(View.GONE);
@@ -1931,10 +1938,14 @@ public class SettingsActivity extends AppCompatActivity {
                 org.json.JSONObject j = new org.json.JSONObject(sb.toString());
                 String importedUrl = Providers.sanitize(
                         j.optString("url", SettingsStore.url(this)));
-                String badUrl = LlmClient.insecureUrl(importedUrl);
-                if (badUrl != null) throw new IllegalArgumentException(badUrl);
-                SecretStore.put(this, "key", j.optString("key", SettingsStore.key(this)));
-                SettingsStore.p(this).edit()
+                LlmClient.checkUrl(importedUrl, badUrl -> runOnUiThread(() -> {
+                    if (badUrl != null) {
+                        Toast.makeText(this, L.s("Ошибка импорта: %s", badUrl),
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    SecretStore.put(this, "key", j.optString("key", SettingsStore.key(this)));
+                    SettingsStore.p(this).edit()
                         .putString("url", importedUrl)
                         .putString("model", j.optString("model", SettingsStore.model(this)))
                         .putString("visionModel", j.optString("visionModel", SettingsStore.visionModel(this)))
@@ -1948,8 +1959,10 @@ public class SettingsActivity extends AppCompatActivity {
                         .putBoolean("keepScreenOn", j.optBoolean("keepScreenOn", false))
                         .putString("userPrompts", j.optString("userPrompts", "[]"))
                         .apply();
-                Toast.makeText(this, L.s("Настройки импортированы"), Toast.LENGTH_SHORT).show();
-                recreate();
+                    Toast.makeText(this, L.s("Настройки импортированы"), Toast.LENGTH_SHORT).show();
+                    recreate();
+                }));
+                return;
             } catch (Exception e) {
                 Toast.makeText(this, L.s("Ошибка импорта: %s", e), Toast.LENGTH_LONG).show();
             }

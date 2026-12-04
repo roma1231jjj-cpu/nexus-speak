@@ -176,16 +176,16 @@ public final class Backup {
                 try (InputStream in = new java.io.FileInputStream(f)) {
                     JSONObject o = parse(in);
                     if (o != null && apply(c, o) > 0) return;
-                } catch (Throwable ignored) {
-                    // битая приватная копия не должна мешать попытке из документа
+                } catch (Throwable t) {
+                    Log.debug(c, "восстановление: битая приватная копия", t);
                 }
             }
             String saved = SettingsStore.p(c).getString("backupUri", "");
             if (saved != null && !saved.isEmpty()) {
                 try (InputStream in = c.getContentResolver().openInputStream(Uri.parse(saved))) {
                     if (in != null && apply(c, parse(in)) > 0) return;
-                } catch (Throwable ignored) {
-                    // a stale SAF grant must not block the public copy below
+                } catch (Throwable t) {
+                    Log.debug(c, "восстановление: не читается документ копии", t);
                 }
             }
             // After a reinstall the private file is gone; the public copy in
@@ -197,7 +197,8 @@ public final class Backup {
                     if (in != null) apply(c, parse(in));
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            Log.debug(c, "восстановление: не прочитали ни один источник", t);
         }
     }
 

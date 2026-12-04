@@ -140,9 +140,17 @@ public final class AssistantEngine {
 
         String bad = LlmClient.notConfigured(SettingsStore.url(ctx), SettingsStore.key(ctx), primary);
         if (bad != null) { cb.onDone(null, bad); return; }
-        String insecure = LlmClient.insecureUrl(SettingsStore.url(ctx));
-        if (insecure != null) { cb.onDone(null, insecure); return; }
+        LlmClient.checkUrl(SettingsStore.url(ctx), insecure -> {
+            if (insecure != null) { cb.onDone(null, insecure); return; }
+            runStepStream(ctx, msgs, depth, userText, prevTool, tainted, cb, token,
+                    primary, fallback, sys);
+        });
+    }
 
+    private static void runStepStream(Context ctx, List<String[]> msgs, int depth,
+                                      String userText, String prevTool, boolean tainted,
+                                      StreamCb cb, LlmClient.CancelToken token,
+                                      String primary, String fallback, String sys) {
         final StringBuilder acc = new StringBuilder();
         final boolean[] unsafe = {false};
         final boolean[] done = {false};
@@ -239,8 +247,14 @@ public final class AssistantEngine {
 
     /** main model with fallback retry */
     private static void chatFb(Context ctx, List<String[]> msgs, boolean vision, LlmClient.Callback cb) {
-        String insecure = LlmClient.insecureUrl(SettingsStore.url(ctx));
-        if (insecure != null) { cb.onResult(null, insecure); return; }
+        LlmClient.checkUrl(SettingsStore.url(ctx), insecure -> {
+            if (insecure != null) { cb.onResult(null, insecure); return; }
+            runChatFb(ctx, msgs, vision, cb);
+        });
+    }
+
+    private static void runChatFb(Context ctx, List<String[]> msgs, boolean vision,
+                                  LlmClient.Callback cb) {
         String primary = vision ? SettingsStore.visionModel(ctx) : SettingsStore.model(ctx);
         String fallback = vision ? SettingsStore.visionFallback(ctx) : SettingsStore.textFallback(ctx);
         String sys = vision

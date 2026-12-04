@@ -114,8 +114,8 @@ public final class Ui {
     }
 
     private static void repaint(View v) {
-        if ("glassCard".equals(v.getTag())) {
-            v.setBackgroundResource(R.drawable.glass_card_amoled);
+        if ("card".equals(v.getTag())) {
+            v.setBackgroundResource(R.drawable.card_bg);
         }
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;

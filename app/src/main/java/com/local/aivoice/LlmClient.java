@@ -156,6 +156,31 @@ public class LlmClient {
         return null;
     }
 
+    /** Асинхронный результат проверки адреса: null, ошибок нет. */
+    public interface UrlCheck {
+        void onResult(String error);
+    }
+
+    /**
+     * Проверка адреса перед отправкой ключа. Имя хоста резолвится на
+     * фоновом потоке (DNS на главном запрещён Android), литералы IP и
+     * localhost проверяются сразу. Колбэк может прийти с любого потока.
+     */
+    public static void checkUrl(String url, UrlCheck cb) {
+        String host;
+        try {
+            java.net.URI uri = new java.net.URI(url == null ? "" : url.trim());
+            host = uri.getHost();
+        } catch (Exception e) {
+            host = null;
+        }
+        if (host == null || !Net.needsDns(host)) {
+            cb.onResult(insecureUrl(url));
+            return;
+        }
+        Net.onDnsThread(() -> cb.onResult(insecureUrl(url)));
+    }
+
     private static int safeSize(List<String[]> messages) {
         return messages == null ? 0 : messages.size();
     }

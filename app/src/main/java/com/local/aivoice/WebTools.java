@@ -138,8 +138,8 @@ public final class WebTools {
         String host = parsed.host().toLowerCase(java.util.Locale.ROOT);
         if ("http".equals(scheme)) {
             if (!Net.isPlainHttpAllowed(host)) {
-                throw new Exception("по http:// доступны только адреса локальной сети "
-                        + ", для интернета используйте https://");
+                throw new Exception("по http:// доступны только адреса локальной сети, "
+                        + "для интернета используйте https://");
             }
             return;
         }

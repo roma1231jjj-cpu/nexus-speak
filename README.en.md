@@ -205,6 +205,10 @@ The release build uses only your own key and stops with an error without one; it
 
 ## What's new
 
+**1.10.13 — local servers by hostname**
+- Fixed the main audit bug: `http://lmstudio.local:1234/v1` and `http://mybox.lan:11434` no longer get rejected in chat. The pre-send address check no longer resolves DNS on the main thread: localhost and private IPs are instant, hostnames resolve in the background with a cache.
+- Fixed the rejection copy (“сети , для интернета” stray space/comma); added the 16 missing English strings plus 5 on the settings screen; emoji/symbols replaced with icons/text markers; remaining glass (GlassCard) removed, PulseView deleted; CoreTest now covers Net (IP ranges, hostnames, rejection text).
+
 **1.10.12 — design system v2**
 - The UI moved to Nexus v2: background blobs, floating orbs, the spinning globe and the splash animation are gone; glass panels replaced with flat cards and hairline borders.
 - Two themes now — **Dark** (near-black #0B0C0E, amber accent #E8A33D) and **Light** (warm off-white #F6F4EF, accent #9A650D). The old Midnight/Frost/Graphite palettes migrate automatically.

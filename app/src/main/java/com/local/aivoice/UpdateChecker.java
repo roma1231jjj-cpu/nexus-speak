@@ -356,8 +356,8 @@ public final class UpdateChecker {
             if (mine == null || arch == null) return Sig.UNKNOWN;
             if (arch.packageName != null && !c.getPackageName().equals(arch.packageName))
                 return Sig.MISMATCH;
-            Set<String> mineHashes = certHashes(mine.signingInfo, true);
-            Set<String> apkHashes = certHashes(arch.signingInfo, false);
+            Set<String> mineHashes = certHashes(c, mine.signingInfo, true);
+            Set<String> apkHashes = certHashes(c, arch.signingInfo, false);
             if (mineHashes.isEmpty() || apkHashes.isEmpty()) return Sig.UNKNOWN;
             return mineHashes.containsAll(apkHashes) ? Sig.MATCH : Sig.MISMATCH;
         } catch (Throwable t) {
@@ -383,13 +383,14 @@ public final class UpdateChecker {
             }
             return verifySignature(c, copy);
         } catch (Throwable t) {
+            Log.debug(c, "обновление: не сверили подпись APK", t);
             return Sig.UNKNOWN;
         } finally {
             deleteQuietly(copy);
         }
     }
 
-    private static Set<String> certHashes(SigningInfo info, boolean installed) {
+    private static Set<String> certHashes(Context c, SigningInfo info, boolean installed) {
         Set<String> out = new HashSet<>();
         if (info == null) return out;
         Signature[] sigs;
@@ -404,7 +405,8 @@ public final class UpdateChecker {
             if (s == null) continue;
             try {
                 out.add(hex(MessageDigest.getInstance("SHA-256").digest(s.toByteArray())));
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                Log.debug(c, "обновление: не прочитали подпись установленного APK", t);
             }
         }
         return out;

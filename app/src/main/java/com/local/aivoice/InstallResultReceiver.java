@@ -64,7 +64,8 @@ public class InstallResultReceiver extends BroadcastReceiver {
                 // удаляем только наш файл обновления, а не что угодно из preferences
                 f.delete();
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            Log.debug(c, "обновление: не почистили файл после установки", t);
         }
     }
 }

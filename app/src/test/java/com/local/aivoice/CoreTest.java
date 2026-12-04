@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.os.Looper;
 
 import org.junit.After;
 import org.junit.Test;
@@ -72,6 +73,90 @@ public class CoreTest {
         String loop = WebTools.openUrl("http://127.0.0.1:9/x");
         assertFalse(loop.contains("локальной сети"));
         assertTrue(WebTools.openUrl("file:///data/local/tmp/x").contains("не буду"));
+    }
+
+    @Test
+    public void plainHttpAllowsPrivateIpRangesOnly() {
+        assertTrue(Net.isPlainHttpAllowed("localhost"));
+        assertTrue(Net.isPlainHttpAllowed("mybox.localhost"));
+        assertTrue(Net.isPlainHttpAllowed("127.0.0.1"));
+        assertTrue(Net.isPlainHttpAllowed("10.0.0.5"));
+        assertTrue(Net.isPlainHttpAllowed("10.255.1.2"));
+        assertTrue(Net.isPlainHttpAllowed("172.16.0.1"));
+        assertTrue(Net.isPlainHttpAllowed("172.31.5.5"));
+        assertTrue(Net.isPlainHttpAllowed("192.168.1.10"));
+        assertFalse(Net.isPlainHttpAllowed("172.32.0.1"));
+        assertFalse(Net.isPlainHttpAllowed("172.15.0.1"));
+        assertFalse(Net.isPlainHttpAllowed("192.169.1.1"));
+        assertFalse(Net.isPlainHttpAllowed("11.0.0.5"));
+        assertFalse(Net.isPlainHttpAllowed("8.8.8.8"));
+        assertFalse(Net.isPlainHttpAllowed(""));
+        assertFalse(Net.isPlainHttpAllowed(null));
+    }
+
+    @Test
+    public void plainHttpHostnameNeedsDnsAndNeverResolvesOnMainThread() throws Exception {
+        assertTrue(Net.needsDns("lmstudio.local"));
+        assertTrue(Net.needsDns("mybox.lan"));
+        assertFalse(Net.needsDns("localhost"));
+        assertFalse(Net.needsDns("192.168.1.10"));
+        assertFalse(Net.needsDns("::1"));
+        // имя хоста на потоке с лупером (как главный): без DNS, без исключения,
+        // результат не «пропустить» — отказ до фонового резолва
+        final Boolean[] onLooper = new Boolean[1];
+        Thread t = new Thread(() -> {
+            Looper.prepare();
+            onLooper[0] = Net.isPlainHttpAllowed("mybox.invalid");
+        });
+        t.start();
+        t.join(5000);
+        assertEquals(Boolean.FALSE, onLooper[0]);
+        // на потоке без лупера делается честный резолв: зарезервированный
+        // домен .invalid не существует, получает отказ
+        assertFalse(Net.isPlainHttpAllowed("mybox.invalid"));
+        // loopback по имени хоста разрешён
+        assertTrue(Net.isPlainHttpAllowed("localhost"));
+    }
+
+    @Test
+    public void checkUrlResolvesHostnameOffMainThread() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        L.setLang(c, "ru");
+        // https — без DNS и синхронно
+        final String[] httpsErr = new String[1];
+        LlmClient.checkUrl("https://api.example.com/v1", e -> httpsErr[0] = e);
+        assertNull(httpsErr[0]);
+        // http с литеральным IP — синхронно
+        final String[] ipErr = new String[1];
+        LlmClient.checkUrl("http://192.168.1.10:1234/v1", e -> ipErr[0] = e);
+        assertNull(ipErr[0]);
+        // http с именем хоста — резолв в фоновом потоке, колбэк приходит асинхронно:
+        // несуществующий домен даёт отказ, но без NetworkOnMainThreadException
+        final java.util.concurrent.CountDownLatch latch =
+                new java.util.concurrent.CountDownLatch(1);
+        final String[] hostErr = new String[1];
+        LlmClient.checkUrl("http://mybox.invalid:11434/v1", e -> {
+            hostErr[0] = e;
+            latch.countDown();
+        });
+        assertTrue(latch.await(15, java.util.concurrent.TimeUnit.SECONDS));
+        assertNotNull(hostErr[0]);
+        assertTrue(hostErr[0].contains("локальной сети"));
+    }
+
+    @Test
+    public void plainHttpRejectionTextIsClean() {
+        Context c = RuntimeEnvironment.getApplication();
+        L.setLang(c, "ru");
+        String ru = Net.plainHttpRejection();
+        assertFalse(ru.contains(" ,"));
+        assertTrue(ru.contains("локальной сети, для интернета"));
+        L.setLang(c, "en");
+        String en = Net.plainHttpRejection();
+        assertFalse(en.contains(" ,"));
+        assertTrue(en.contains("https"));
+        assertFalse(en.contains("локальной сети"));
+        L.setLang(c, "ru");
     }
 
     @Test

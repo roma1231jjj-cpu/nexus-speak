@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -111,7 +112,17 @@ public final class ChoiceDialog {
                         dp(ctx, 12), dp(ctx, 10));
 
                 TextView t = new TextView(ctx);
-                t.setText((r.checked ? "✓  " : "") + r.title);
+                if (r.checked) {
+                    Drawable chk = ContextCompat.getDrawable(ctx, R.drawable.ic_check);
+                    if (chk != null) {
+                        int sz = dp(ctx, 16);
+                        chk.setTint(primary);
+                        chk.setBounds(0, 0, sz, sz);
+                        t.setCompoundDrawables(chk, null, null, null);
+                        t.setCompoundDrawablePadding(dp(ctx, 8));
+                    }
+                }
+                t.setText(r.title);
                 t.setTextSize(r.header ? 13f : 16f);
                 t.setTextColor(r.header ? textDim : (r.tint != 0 ? r.tint : textMain));
                 if (r.header) t.setTypeface(Typeface.DEFAULT_BOLD);
