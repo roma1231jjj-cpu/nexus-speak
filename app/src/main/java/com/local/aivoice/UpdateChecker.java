@@ -34,10 +34,10 @@ import okhttp3.Response;
 
 /**
  * Update flow (two-stage, with progress and integrity checks):
- *  1. check()/checkOnly() — fetch update.json, compare versionCode, read "sha256".
+ *  1. check()/checkOnly(), fetch update.json, compare versionCode, read "sha256".
  *     Neither method ever downloads anything.
- *  2. download() — fetch APK, hash it while writing, drop the file on mismatch.
- *  3. install() — verify the APK signature matches the installed app, then install.
+ *  2. download(), fetch APK, hash it while writing, drop the file on mismatch.
+ *  3. install(), verify the APK signature matches the installed app, then install.
  *
  * update.json must carry "sha256" (64 hex chars) of the APK it points to.
  * Updates without a checksum are refused: "обновление без контрольной суммы не устанавливаю".
@@ -80,15 +80,14 @@ public final class UpdateChecker {
 
     /**
      * Тихая проверка (открытие настроек, автообновление). Сообщает только о наличии версии:
-     * download() после неё не запустится — никто не просил качать APK.
+     * download() после неё не запустится, никто не просил качать APK.
      */
     public static void checkOnly(final Context c, CheckCb cb) {
         runCheck(c, cb, false);
     }
 
     private static void runCheck(final Context c, final CheckCb cb, final boolean allowDownload) {
-        // экран настроек пересоздаётся при смене темы и дёргает проверку снова —
-        // без этого обновление качалось дважды
+        // экран настроек пересоздаётся при смене темы и дёргает проверку снова,         // без этого обновление качалось дважды
         synchronized (UpdateChecker.class) {
             if (checking) {
                 // проверка уже идёт: раньше вызывающий не получал ответа вообще
@@ -137,11 +136,11 @@ public final class UpdateChecker {
                         postCheck(cb, L.s("У тебя последняя версия (%s)", cur),
                                 false, null, null, null, allowDownload);
                     } else if (apk.isEmpty()) {
-                        postCheck(cb, L.s("Новая версия %s есть, но в update.json нет ссылки на APK — обновление не предлагаю", name),
+                        postCheck(cb, L.s("Новая версия %s есть, но в update.json нет ссылки на APK, обновление не предлагаю", name),
                                 false, null, null, null, allowDownload);
                     } else if (!isSha256(sha)) {
-                        // пустой или битый хеш — не «просто предупреждение», а отказ
-                        postCheck(cb, L.s("Новая версия %s есть, но в update.json нет корректной контрольной суммы — "
+                        // пустой или битый хеш, не «просто предупреждение», а отказ
+                        postCheck(cb, L.s("Новая версия %s есть, но в update.json нет корректной контрольной суммы, "
                                         + "обновление без контрольной суммы не устанавливаю", name),
                                 false, null, null, null, allowDownload);
                     } else {
@@ -188,12 +187,12 @@ public final class UpdateChecker {
             return;
         }
         if (!isHttpsUrl(apkUrl)) {
-            postError(cb, name, L.s("Ссылка на APK должна быть https — обновление отменено"));
+            postError(cb, name, L.s("Ссылка на APK должна быть https, обновление отменено"));
             return;
         }
         synchronized (UpdateChecker.class) {
             if (downloading) {
-                postError(cb, name, L.s("Скачивание уже идёт — дождись его окончания"));
+                postError(cb, name, L.s("Скачивание уже идёт, дождись его окончания"));
                 return;
             }
             downloading = true;
@@ -235,14 +234,14 @@ public final class UpdateChecker {
                     String actual = hex(md.digest());
                     if (!expected.equals(actual)) {
                         deleteQuietly(tmp);
-                        postDone(cb, null, name, L.s("Контрольная сумма не совпала — файл удалён, "
+                        postDone(cb, null, name, L.s("Контрольная сумма не совпала, файл удалён, "
                                 + "обновление отменено (ожидалось %s, получено %s)",
                                 shortHash(expected), shortHash(actual)));
                         return;
                     }
                     if (tmp.length() < MIN_APK_BYTES) {
                         deleteQuietly(tmp);
-                        postDone(cb, null, name, L.s("Скачанный файл слишком мал — обновление отменено"));
+                        postDone(cb, null, name, L.s("Скачанный файл слишком мал, обновление отменено"));
                         return;
                     }
                     if (out.exists() && !out.delete()) throw new Exception("не удалось заменить прошлый APK");
@@ -270,12 +269,12 @@ public final class UpdateChecker {
     /**
      * Установка APK. Раньше здесь был один FileProvider + ACTION_VIEW, и на Honor
      * это падало (URI не отдавался установщику). Теперь: проверка подписи, проверка
-     * разрешения, PackageInstaller-сессия, и только если она недоступна — старый путь.
+     * разрешения, PackageInstaller-сессия, и только если она недоступна, старый путь.
      */
     public static void install(Context c, File apk) {
         try {
             if (apk == null || !apk.exists() || apk.length() < MIN_APK_BYTES) {
-                Toast.makeText(c, L.s("Файл обновления не найден — скачай ещё раз"),
+                Toast.makeText(c, L.s("Файл обновления не найден, скачай ещё раз"),
                         Toast.LENGTH_LONG).show();
                 return;
             }
@@ -285,12 +284,12 @@ public final class UpdateChecker {
                 deleteQuietly(apk);
                 SettingsStore.p(c).edit().remove(PENDING).apply();
                 Toast.makeText(c, L.s("Подпись APK не совпадает с подписью установленного "
-                        + "приложения или это другое приложение — установка отменена, файл удалён"),
+                        + "приложения или это другое приложение, установка отменена, файл удалён"),
                         Toast.LENGTH_LONG).show();
                 return;
             }
             if (sig == Sig.UNKNOWN) {
-                Toast.makeText(c, L.s("Не удалось проверить подпись APK — установка отменена, "
+                Toast.makeText(c, L.s("Не удалось проверить подпись APK, установка отменена, "
                         + "скачай обновление ещё раз"), Toast.LENGTH_LONG).show();
                 return;
             }
@@ -298,7 +297,7 @@ public final class UpdateChecker {
 
             if (android.os.Build.VERSION.SDK_INT >= 26
                     && !c.getPackageManager().canRequestPackageInstalls()) {
-                Toast.makeText(c, L.s("Разреши Nexus Speak установку приложений — и обновление поставится само"),
+                Toast.makeText(c, L.s("Разреши Nexus Speak установку приложений, и обновление поставится само"),
                         Toast.LENGTH_LONG).show();
                 try {
                     c.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -345,7 +344,7 @@ public final class UpdateChecker {
 
     /**
      * Сверка подписи: SHA-256 сертификата(ов) скачанного APK должно совпасть с подписью
-     * установленного приложения (история подписей — на случай ротации ключа).
+     * установленного приложения (история подписей, на случай ротации ключа).
      */
     private static Sig verifySignature(Context c, File apk) {
         try {

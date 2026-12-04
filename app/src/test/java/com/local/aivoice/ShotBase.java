@@ -33,7 +33,7 @@ final class ShotBase {
                 .putString("theme", theme)
                 .putString("lang", lang)
                 .apply();
-        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode("frost".equals(theme)
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode("light".equals(theme)
                 ? androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
                 : androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES);
 

@@ -17,7 +17,7 @@ import java.util.Map;
  * SYSTEM, RING, NOTIFICATION, SYSTEM_ENFORCED и DTMF живут в ОДНОЙ группе
  * громкости: любое приглушение любого из них меняет режим звонка, а
  * восстановление возвращает громкость не туда. Поэтому группу звонка мы
- * больше не трогаем вообще — только TTS, доступность, ассистента и медиа.
+ * больше не трогаем вообще, только TTS, доступность, ассистента и медиа.
  *
  * Глушение и исходные громкости теперь лежат в SharedPreferences
  * (ключи beepmute_*): если процесс убили во время глушения, звук всё равно
@@ -25,7 +25,7 @@ import java.util.Map;
  */
 public final class BeepMuter {
 
-    /** часть констант скрыта в SDK — пишем номерами, как их знает AudioFlinger */
+    /** часть констант скрыта в SDK, пишем номерами, как их знает AudioFlinger */
     private static final int S_TTS = 9;
     private static final int S_ACCESSIBILITY = 10;
     private static final int S_ASSISTANT = 11;
@@ -228,7 +228,7 @@ public final class BeepMuter {
 
 /**
      * Возвращает обычный аудиорежим, но только когда звонка нет.
-     * Раньше приложение ставило MODE_NORMAL безусловно — и если человек
+     * Раньше приложение ставило MODE_NORMAL безусловно, и если человек
      * говорил по телефону, звук разговора уезжал в динамик и возвращался.
      */
     public static void ensureNormalMode(Context c) {

@@ -117,13 +117,13 @@ public class LlmClient {
     }
 
     /**
-     * Открытый HTTP допустим только для локальной сети — иначе ключ уйдёт в эфир.
+     * Открытый HTTP допустим только для локальной сети, иначе ключ уйдёт в эфир.
      *
      * Адрес разбирается как URI, а не как строка: иначе запись вида
      * http://10.0.0.1:80@evil.com проходила проверку «начинается с частного IP»,
      * хотя реальным хостом был evil.com. Разбор URI плюс запрет userinfo
      * закрывают такие адреса, а также IPv6 и нестандартные порты.
-     * Диапазоны и резолв хоста — общий метод {@link Net#isPlainHttpAllowed}.
+     * Диапазоны и резолв хоста, общий метод {@link Net#isPlainHttpAllowed}.
      */
     public static String insecureUrl(String url) {
         String raw = url == null ? "" : url.trim();
@@ -137,21 +137,21 @@ public class LlmClient {
             authority = uri.getRawAuthority();
             host = uri.getHost();
         } catch (Exception e) {
-            return L.s("Адрес провайдера выглядит битым — нужен вид https://host/api/v1");
+            return L.s("Адрес провайдера выглядит битым, нужен вид https://host/api/v1");
         }
         if (scheme == null || !(scheme.equalsIgnoreCase("http")
                 || scheme.equalsIgnoreCase("https"))) {
             return L.s("Адрес провайдера должен начинаться с https:// или http://");
         }
         if (host == null || host.isEmpty()) {
-            return L.s("В адресе не выделяется хост — нужен вид https://host/api/v1");
+            return L.s("В адресе не выделяется хост, нужен вид https://host/api/v1");
         }
         if (authority != null && authority.contains("@")) {
-            return L.s("В адресе есть логин или пароль (…@host) — такие адреса не принимаю.");
+            return L.s("В адресе есть логин или пароль (…@host), такие адреса не принимаю.");
         }
         // https защищает канал до любого хоста; дальше проверяем только http.
         if (scheme.equalsIgnoreCase("https")) return null;
-        // единая политика: http — только loopback и частные IPv4, хост резолвится
+        // единая политика: http, только loopback и частные IPv4, хост резолвится
         if (!Net.isPlainHttpAllowed(host)) return Net.plainHttpRejection();
         return null;
     }
@@ -216,7 +216,7 @@ public class LlmClient {
     /** короткая расшифровка частых кодов */
     public static String hint(int code) {
         switch (code) {
-            case 400: return "провайдер отверг запрос — чаще всего неверная или пустая модель";
+            case 400: return "провайдер отверг запрос, чаще всего неверная или пустая модель";
             case 401: return "неверный API-ключ";
             case 403: return "ключ без доступа к этой модели";
             case 404: return "неверный адрес провайдера";
@@ -290,7 +290,7 @@ public class LlmClient {
                     JSONObject root = new JSONObject(json);
                     JSONArray choices = root.optJSONArray("choices");
                     if (choices == null || choices.length() == 0) {
-                        post(cb, null, "Провайдер вернул ответ без choices — проверь адрес и модель.");
+                        post(cb, null, "Провайдер вернул ответ без choices, проверь адрес и модель.");
                         return;
                     }
                     JSONObject msg = choices.optJSONObject(0) == null ? null
@@ -371,7 +371,7 @@ public class LlmClient {
                 JSONObject body = new JSONObject();
                 body.put("model", fModel);
                 body.put("stream", true);
-                // просим провайдера прислать usage последним событием — иначе расход не считается
+                // просим провайдера прислать usage последним событием, иначе расход не считается
                 body.put("stream_options", new JSONObject().put("include_usage", true));
                 JSONArray msgs = new JSONArray();
                 if (systemPrompt != null && !systemPrompt.trim().isEmpty()) {
@@ -409,7 +409,7 @@ public class LlmClient {
                         String err = "HTTP " + resp.code();
                         if (resp.body() != null) err += ": " + abbrev(resp.body().string());
                         if (sseFallbackAllowed(resp.code())) {
-                            // Провайдер не умеет SSE — только такой отказ
+                            // Провайдер не умеет SSE, только такой отказ
                             // оправдывает второй запрос. На 401/403/429/5xx и
                             // таймаутах повтор только удваивал расход.
                             chat(url, key, model, systemPrompt, messages,
@@ -459,7 +459,7 @@ public class LlmClient {
                     if (out.isEmpty()) {
                         if (!sawEvent) {
                             // Совсем не потоковый ответ (провайдер вернул JSON
-                            // вместо SSE) — один обычный запрос вместо тишины.
+                            // вместо SSE), один обычный запрос вместо тишины.
                             chat(url, key, model, systemPrompt, messages,
                                     (t, e2) -> postStream(cb, t, e2), token);
                             return;
@@ -472,7 +472,7 @@ public class LlmClient {
             } catch (org.json.JSONException e) {
                 // Битая разметка ответа: провайдер ответил не тем, чем обещал.
                 // Если часть текста уже ушла в озвучку, второй запрос дал бы
-                // дубль — сообщаем об ошибке, не переспрашивая модель.
+                // дубль, сообщаем об ошибке, не переспрашивая модель.
                 if (full.length() == 0) {
                     chat(url, key, model, systemPrompt, messages,
                             (t, e2) -> postStream(cb, t, e2), token);
@@ -480,7 +480,7 @@ public class LlmClient {
                     postStream(cb, null, abbrev(String.valueOf(e)));
                 }
             } catch (Exception e) {
-                // Сеть, таймаут, TLS — повтор не поможет, только спишет деньги.
+                // Сеть, таймаут, TLS, повтор не поможет, только спишет деньги.
                 postStream(cb, null, LlmClient.friendly(String.valueOf(e)) != null
                         ? LlmClient.friendly(String.valueOf(e))
                         : abbrev(String.valueOf(e)));

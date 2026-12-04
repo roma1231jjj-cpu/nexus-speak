@@ -27,11 +27,12 @@ public class ChatActivity extends AppCompatActivity {
     private TextView title, state;
     private boolean sending = false;
     private TextView liveBubble;
+    private View skeletonRow;
     private View sheet, scrim;
     private androidx.appcompat.widget.SwitchCompat wakeSwitch;
     private TextView wakeState, wakeHint;
     private boolean sheetOpen = false;
-    /** true, пока переключатель обновляем мы сами — иначе его слушатель гасит настройку */
+    /** true, пока переключатель обновляем мы сами, иначе его слушатель гасит настройку */
     private boolean syncingSwitch = false;
 
     @Override
@@ -39,16 +40,10 @@ public class ChatActivity extends AppCompatActivity {
         Ui.applyTheme(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_chat);
-        NxBlobs.apply(this);
         L.attach(this);
         Ui.applyAmoled(this);
 
         chatList = findViewById(R.id.chatList);
-        GlobeView backdropGlobe = findViewById(R.id.chatGlobe);
-        if (backdropGlobe != null) {
-            backdropGlobe.setBrandDots(true);
-            backdropGlobe.setSpinSpeed(0.28f);
-        }
         scroll = findViewById(R.id.chatScroll);
         input = findViewById(R.id.chatInput);
         title = findViewById(R.id.chatTitle);
@@ -122,7 +117,7 @@ public class ChatActivity extends AppCompatActivity {
 
     // ------------------------------------------------------------- шторка
 
-    /** Белая дорожка на белой карточке не видна — красим в цвета темы. */
+    /** Белая дорожка на белой карточке не видна, красим в цвета темы. */
     private void tintSwitch() {
         if (wakeSwitch == null) return;
         try {
@@ -179,7 +174,7 @@ public class ChatActivity extends AppCompatActivity {
         boolean pref = SettingsStore.wakeEnabled(this);
         boolean running = WakeService.isRunningNow(this);
         // службу мог прибить телефон: раньше переключатель в этом случае показывал
-        // «выключено» и своим же слушателем стирал настройку — «слушать постоянно»
+        // «выключено» и своим же слушателем стирал настройку, «слушать постоянно»
         // выключалось само. Теперь поднимаем службу, а настройку не трогаем.
         if (pref && !running && stt) {
             WakeService.start(this);
@@ -198,7 +193,7 @@ public class ChatActivity extends AppCompatActivity {
         }
         if (!stt) {
             wakeState.setText(L.s("Нет системного распознавания речи"));
-            wakeHint.setText(L.s("Поставь «Речевые службы Google» — без них слово не услышать"));
+            wakeHint.setText(L.s("Поставь «Речевые службы Google», без них слово не услышать"));
         } else if (on && running) {
             wakeState.setText(L.s("Слушаю «Нэксус»"));
             wakeHint.setText(overlay
@@ -206,7 +201,7 @@ public class ChatActivity extends AppCompatActivity {
                     : L.s("разреши «Поверх других приложений», иначе шторка не всплывёт"));
         } else if (on) {
             wakeState.setText(L.s("Запускаю прослушку…"));
-            wakeHint.setText(L.s("если не поднимется — открой настройки и нажми «Перезапустить»"));
+            wakeHint.setText(L.s("если не поднимется, открой настройки и нажми «Перезапустить»"));
         } else {
             wakeState.setText(L.s("Прослушка выключена"));
             wakeHint.setText(L.s("включи, чтобы слово работало в фоне"));
@@ -218,6 +213,7 @@ public class ChatActivity extends AppCompatActivity {
         // остаётся заблокированным, пока не придёт ответ на прошлый вопрос
         sending = false;
         liveBubble = null;
+        skeletonRow = null;
         state.setText(L.s("онлайн"));
         SessionStore.newSession(this);
         renderHistory();
@@ -228,7 +224,7 @@ public class ChatActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         renderWake();
-        // голосовой режим пишет в тот же диалог — без перерисовки чат показывал
+        // голосовой режим пишет в тот же диалог, без перерисовки чат показывал
         // историю до разговора
         if (!sending) renderHistory();
     }
@@ -245,8 +241,7 @@ public class ChatActivity extends AppCompatActivity {
         String ttl = s == null ? "" : s.title;
         title.setText(isDefaultTitle(ttl) ? L.s("Чат") : ttl);
         if (s == null || s.messages.isEmpty()) {
-            addHint(L.s("Напиши сообщение — Нексус ответит. Работают голосовые команды, поиск, будильники и макросы."));
-            addChips();
+            addEmptyState();
             return;
         }
         for (String[] m : s.messages) {
@@ -255,15 +250,18 @@ public class ChatActivity extends AppCompatActivity {
         scrollToBottom();
     }
 
-    private void addHint(String text) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(13f);
-        tv.setTextColor(Ui.color(this, R.attr.nxTextDim));
-        tv.setGravity(Gravity.CENTER);
-        int pad = dp(18);
-        tv.setPadding(pad, pad, pad, pad);
-        chatList.addView(tv);
+    private void addEmptyState() {
+        TextView label = new TextView(this);
+        label.setText(L.s("ДИАЛОГ · 0 СООБЩЕНИЙ"));
+        label.setTextSize(11f);
+        label.setTypeface(android.graphics.Typeface.MONOSPACE);
+        label.setLetterSpacing(0.03f);
+        label.setTextColor(Ui.color(this, R.attr.nxTextTertiary));
+        label.setGravity(Gravity.CENTER);
+        label.setPadding(0, dp(32), 0, dp(8));
+        chatList.addView(label, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        addChips();
     }
 
     private void addChips() {
@@ -289,7 +287,7 @@ public class ChatActivity extends AppCompatActivity {
             final String text = chips[i];
             TextView chip = new TextView(this);
             chip.setText(text);
-            chip.setTextSize(13f);
+            chip.setTextSize(12f);
             chip.setTextColor(Ui.color(this, R.attr.nxTextMain));
             chip.setBackgroundResource(R.drawable.btn_ghost);
             int hp = dp(14), vp = dp(9);
@@ -306,17 +304,46 @@ public class ChatActivity extends AppCompatActivity {
         chatList.addView(wrap);
     }
 
-    /** «Новый диалог»/«Диалог» — служебные заголовки, остальное пишет человек. */
+    /** «Новый диалог»/«Диалог», служебные заголовки, остальное пишет человек. */
     private static boolean isDefaultTitle(String t) {
         return t == null || t.isEmpty() || "Новый диалог".equals(t) || "Диалог".equals(t)
                 || "New chat".equals(t) || "Chat".equals(t);
+    }
+
+    private View addSkeleton() {
+        SkeletonView sk = new SkeletonView(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundResource(R.drawable.bg_ai_bubble);
+        int pad = dp(14);
+        box.setPadding(pad, dp(10), pad, dp(10));
+        box.addView(sk, new LinearLayout.LayoutParams(dp(220), ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.START);
+        row.setPadding(dp(2), 0, dp(2), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(6);
+        row.addView(box, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        chatList.addView(row, lp);
+        scrollToBottom();
+        return row;
+    }
+
+    private void removeSkeleton() {
+        if (skeletonRow != null) {
+            chatList.removeView(skeletonRow);
+            skeletonRow = null;
+        }
     }
 
     private TextView addBubble(boolean mine, String text) {
         TextView tv = new TextView(this);
         tv.setText(text);
         L.keep(tv);
-        tv.setTextSize(15.5f);
+        tv.setTextSize(14f);
         tv.setTextColor(Ui.color(this, mine ? R.attr.nxOnPrimary : R.attr.nxTextMain));
         tv.setBackgroundResource(mine ? R.drawable.bg_user_bubble : R.drawable.bg_ai_bubble);
         int pad = dp(14);
@@ -370,9 +397,8 @@ public class ChatActivity extends AppCompatActivity {
 
         sending = true;
         state.setText(L.s("печатает…"));
-        final TextView aiBubble = addBubble(false, "…");
-        L.keep(aiBubble);
-        liveBubble = aiBubble;
+        liveBubble = null;
+        skeletonRow = addSkeleton();
         final StringBuilder acc = new StringBuilder();
 
         AssistantEngine.processStream(this, text, SessionStore.messages(this),
@@ -380,14 +406,26 @@ public class ChatActivity extends AppCompatActivity {
             @Override public void onDelta(String delta) {
                 acc.append(delta);
                 if (isFinishing() || isDestroyed()) return;
-                aiBubble.setText(acc.toString());
+                removeSkeleton();
+                if (liveBubble == null) {
+                    liveBubble = addBubble(false, acc.toString());
+                    L.keep(liveBubble);
+                } else {
+                    liveBubble.setText(acc.toString());
+                }
                 scrollToBottom();
             }
 
             @Override public void onAbort() {
                 acc.setLength(0);
                 if (isFinishing() || isDestroyed()) return;
-                aiBubble.setText(L.s("Выполняю…"));
+                removeSkeleton();
+                if (liveBubble == null) {
+                    liveBubble = addBubble(false, L.s("Выполняю…"));
+                    L.keep(liveBubble);
+                } else {
+                    liveBubble.setText(L.s("Выполняю…"));
+                }
             }
 
             @Override public void onDone(String finalText, String error) {
@@ -402,7 +440,13 @@ public class ChatActivity extends AppCompatActivity {
                     SessionStore.appendTo(ChatActivity.this, startedId, "assistant", failed);
                     // иначе текст ошибки падал в пузырь уже другого диалога
                     if (!isFinishing() && !isDestroyed() && same) {
-                        aiBubble.setText(failed);
+                        removeSkeleton();
+                        if (liveBubble == null) {
+                            liveBubble = addBubble(false, failed);
+                            L.keep(liveBubble);
+                        } else {
+                            liveBubble.setText(failed);
+                        }
                     }
                     return;
                 }
@@ -412,7 +456,13 @@ public class ChatActivity extends AppCompatActivity {
                 SessionStore.appendTo(ChatActivity.this, startedId, "assistant", out);
                 if (isFinishing() || isDestroyed()) return;
                 if (same) {
-                    aiBubble.setText(out);
+                    removeSkeleton();
+                    if (liveBubble == null) {
+                        liveBubble = addBubble(false, out);
+                        L.keep(liveBubble);
+                    } else {
+                        liveBubble.setText(out);
+                    }
                     scrollToBottom();
                 }
             }
@@ -424,7 +474,7 @@ public class ChatActivity extends AppCompatActivity {
     private void showSessions() {
         List<ChoiceDialog.Row> rows = new ArrayList<>();
         rows.add(ChoiceDialog.Row.header(L.s("Диалоги")));
-        rows.add(ChoiceDialog.Row.item(L.s("＋  Новый диалог"), L.s("начать с чистого листа"), "@new"));
+        rows.add(ChoiceDialog.Row.item(L.s("+ Новый диалог"), L.s("начать с чистого листа"), "@new"));
         String cur = SessionStore.current(this) == null ? "" : SessionStore.current(this).id;
         for (SessionStore.Session s : SessionStore.list(this)) {
             String sub = L.s("%1$s · %2$d сообщ.", SessionStore.prettyTime(s.updatedAt), s.messages.size());
@@ -433,7 +483,7 @@ public class ChatActivity extends AppCompatActivity {
                     : ChoiceDialog.Row.item(s.title, sub, s.id));
         }
         rows.add(ChoiceDialog.Row.header(L.s("Действия")));
-        rows.add(ChoiceDialog.Row.item(L.s("🗑  Удалить диалог…"), null, "@del"));
+        rows.add(ChoiceDialog.Row.item(L.s("Удалить диалог…"), null, "@del"));
 
         ChoiceDialog.show(this, L.s("История"), L.s("Поиск по диалогам…"), rows, null, null, row -> {
             if ("@new".equals(row.value)) {

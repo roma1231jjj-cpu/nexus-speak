@@ -27,7 +27,7 @@ public final class SessionStore {
 
     private static final int MAX_SESSIONS = 40;
     private static final int MAX_MESSAGES = 40;
-    /** суммарный лимит текста в диалоге (~8k токенов) — иначе провайдер отвечает 400 */
+    /** суммарный лимит текста в диалоге (~8k токенов), иначе провайдер отвечает 400 */
     private static final int MAX_CHARS = 24000;
 
     private static List<Session> cache;
@@ -71,7 +71,7 @@ public final class SessionStore {
     private static String clean(String text) {
         if (text == null) return "";
         String out = text.trim();
-        // «null» — отдельный служебный токен, а не начало слова «nullable»
+        // «null», отдельный служебный токен, а не начало слова «nullable»
         while (out.startsWith("null") && (out.length() == 4 || !Character.isLetterOrDigit(out.charAt(4)))) {
             out = out.substring(4).trim();
         }

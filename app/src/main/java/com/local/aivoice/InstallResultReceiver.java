@@ -15,7 +15,7 @@ public class InstallResultReceiver extends BroadcastReceiver {
         if (i == null) return;
         int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1);
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            // система просит подтверждение — показываем её диалог
+            // система просит подтверждение, показываем её диалог
             Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class);
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -28,22 +28,22 @@ public class InstallResultReceiver extends BroadcastReceiver {
                 }
             } else {
                 // Система попросила подтверждение, но не дала Intent. Без него
-                // установка не продолжится — честно сообщаем и убираем файл,
+                // установка не продолжится, честно сообщаем и убираем файл,
                 // чтобы «обновление» не висело вечно.
                 Log.crash(c, new IllegalStateException("STATUS_PENDING_USER_ACTION without EXTRA_INTENT"));
                 finishPending(c);
-                Toast.makeText(c, L.s("Установщик не передал окно подтверждения — попробуй скачать обновление ещё раз"),
+                Toast.makeText(c, L.s("Установщик не передал окно подтверждения, попробуй скачать обновление ещё раз"),
                         Toast.LENGTH_LONG).show();
             }
             return;
         }
         if (status == PackageInstaller.STATUS_SUCCESS) {
-            // обновление поставлено — скачанный APK больше не нужен
+            // обновление поставлено, скачанный APK больше не нужен
             finishPending(c);
             Toast.makeText(c, L.s("Обновление установлено"), Toast.LENGTH_SHORT).show();
         } else {
             String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-            // сессия закончилась отказом — не оставляем «вечное» обновление на повтор
+            // сессия закончилась отказом, не оставляем «вечное» обновление на повтор
             finishPending(c);
             Toast.makeText(c, L.s("Установка не удалась: %s", msg == null ? status : msg),
                     Toast.LENGTH_LONG).show();

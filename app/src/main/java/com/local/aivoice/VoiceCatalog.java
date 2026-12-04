@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** Список установленных голосов для русского — чтобы выбрать тот, что звучит лучше. */
+/** Список установленных голосов для русского, чтобы выбрать тот, что звучит лучше. */
 public final class VoiceCatalog {
 
     /** {имя для настроек, подпись} */

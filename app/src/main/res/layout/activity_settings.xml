@@ -103,27 +103,19 @@
                     android:orientation="vertical">
 
                     <RadioButton
-                        android:id="@+id/themeMidnight"
+                        android:id="@+id/themeDark"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:minHeight="44dp"
-                        android:text="Полночь"
+                        android:text="Тёмная"
                         android:textColor="?attr/nxTextMain" />
 
                     <RadioButton
-                        android:id="@+id/themeFrost"
+                        android:id="@+id/themeLight"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:minHeight="44dp"
-                        android:text="Иней"
-                        android:textColor="?attr/nxTextMain" />
-
-                    <RadioButton
-                        android:id="@+id/themeGraphite"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="44dp"
-                        android:text="Графит"
+                        android:text="Светлая"
                         android:textColor="?attr/nxTextMain" />
                 </RadioGroup>
 
@@ -131,7 +123,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Полночь — чёрный и фиолетовый, Иней — белый и синий, Графит — графит и мята. Переключается сразу."
+                    android:text="Тёмная: почти чёрный фон, акцент янтарь. Светлая: тёплый светлый фон. Переключается сразу."
                     android:textColor="?attr/nxTextDim"
                     android:textSize="12sp" />
             </LinearLayout>

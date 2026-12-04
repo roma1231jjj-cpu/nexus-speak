@@ -170,7 +170,7 @@ public final class ChoiceDialog {
             pick.onPick(r);
         });
         dlg.show();
-        // Material делает кнопки КАПСОМ — в русском и английском это выглядит грубо
+        // Material делает кнопки КАПСОМ, в русском и английском это выглядит грубо
         try {
             for (int id : new int[]{android.R.id.button1, android.R.id.button2, android.R.id.button3}) {
                 android.widget.Button btn = dlg.findViewById(id);
@@ -178,8 +178,7 @@ public final class ChoiceDialog {
             }
         } catch (Throwable ignored) {
         }
-        // без своего фона системный диалог выглядит серым прямоугольником —
-        // не в стиле тёмного стекла, из которого сделан весь интерфейс
+        // без своего фона системный диалог выглядит серым прямоугольником,         // не в стиле тёмного стекла, из которого сделан весь интерфейс
         try {
             android.view.Window w = dlg.getWindow();
             if (w != null) {

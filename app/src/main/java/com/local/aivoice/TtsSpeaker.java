@@ -16,15 +16,15 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * TTS wrapper that NEVER blocks the caller.
  *
- * v1.3.1: главная причина «тишины» — старый код через 6 секунд помечал движок
+ * v1.3.1: главная причина «тишины», старый код через 6 секунд помечал движок
  * мёртвым и ВЫБРАСЫВАЛ уже поставленный в очередь текст. На Honor/Google TTS
  * первый init легко занимает 5-10 секунд, поэтому ответ просто не озвучивался.
  * Теперь: текст не теряется, init повторяется, звук принудительно идёт в
  * STREAM_MUSIC (а не в системный поток, который глушит BeepMuter), и есть
  * диагностика «нет русского голоса».
  *
- * Язык берётся из самого текста: кириллица — ru-RU, латиница — en-US, другой
- * алфавит — Locale.getDefault(). Раньше локаль жёстко ставилась в ru-RU, и
+ * Язык берётся из самого текста: кириллица, ru-RU, латиница, en-US, другой
+ * алфавит, Locale.getDefault(). Раньше локаль жёстко ставилась в ru-RU, и
  * английские ответы читались с русской фонетикой.
  */
 public class TtsSpeaker {
@@ -99,7 +99,7 @@ public class TtsSpeaker {
                 @Override public void onFail(String error) {
                     // второй отказ по тому же тексту не должен снова поднимать init
                     if (!cloudDone.compareAndSet(false, true)) return;
-                    // облако не ответило — говорим системным голосом, чтобы не молчать.
+                    // облако не ответило, говорим системным голосом, чтобы не молчать.
                     // Раньше здесь сразу звали speakInternal(), но движок ещё не был
                     // готов: tts == null, исключение глоталось и ответ пропадал.
                     // Теперь фраза остаётся в pendingText, её озвучит onInit().
@@ -132,14 +132,13 @@ public class TtsSpeaker {
     /** null = всё хорошо, иначе причина тишины */
     public String problem() { return problem; }
 
-    /** текст последнего отказа облака — чтобы было видно, что именно не так */
+    /** текст последнего отказа облака, чтобы было видно, что именно не так */
     public String cloudError() { return cloudError; }
 
     // ------------------------------------------------------------- язык текста
 
     /**
-     * Язык по самому тексту: кириллицы >= 15% букв — русский, латиницы >= 15% —
-     * английский, остальные алфавиты — системная локаль. null — букв нет.
+     * Язык по самому тексту: кириллицы >= 15% букв, русский, латиницы >= 15%,      * английский, остальные алфавиты, системная локаль. null, букв нет.
      */
     static Locale localeOf(String text) {
         if (text == null) return null;
@@ -194,7 +193,7 @@ public class TtsSpeaker {
     }
 
     /**
-     * Ставит язык/голос под нужную локаль. false — у движка нет ни голоса этой
+     * Ставит язык/голос под нужную локаль. false, у движка нет ни голоса этой
      * локали, ни самого языка: тогда остаётся прежняя локаль, без падений.
      */
     private boolean applyLanguageNow(TextToSpeech t, Locale want) {
@@ -233,7 +232,7 @@ public class TtsSpeaker {
         return false;
     }
 
-    /** Лучший движок из установленных: системный часто «деревянный», Google — нет. */
+    /** Лучший движок из установленных: системный часто «деревянный», Google, нет. */
     private String resolveEngine() {
         if (!engine.isEmpty()) return engine;
         try {
@@ -245,7 +244,7 @@ public class TtsSpeaker {
         }
     }
 
-    /** Самый живой голос нужного языка: сетевой лучше локального, «compact» — худший. */
+    /** Самый живой голос нужного языка: сетевой лучше локального, «compact», худший. */
     private android.speech.tts.Voice bestVoiceFor(Locale want) {
         java.util.Set<android.speech.tts.Voice> all;
         try {
@@ -292,7 +291,7 @@ public class TtsSpeaker {
             onInit(TextToSpeech.ERROR, seq);
             return;
         }
-        // не убиваем движок насовсем: если за 10с не поднялся — отпускаем диалог,
+        // не убиваем движок насовсем: если за 10с не поднялся, отпускаем диалог,
         // но текст остаётся в очереди и озвучится, если init всё-таки придёт
         main.postDelayed(() -> {
             if (!ready && !failed) {
@@ -361,7 +360,7 @@ public class TtsSpeaker {
             pendingText = null;
         }
         try {
-            // звук — в медиа-поток, чтобы не попадать под глушилку системных звуков
+            // звук, в медиа-поток, чтобы не попадать под глушилку системных звуков
             t.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
@@ -380,8 +379,7 @@ public class TtsSpeaker {
             if (!voiceName.isEmpty()) {
                 // v1.9.3: раньше совпадение искалось строго по getName(), и
                 // любая другая запись (другой регистр, отображаемое имя,
-                // «Дмитрий» вместо ru-ru-x-dmc-local) молча игнорировалась —
-                // человек слышал голос по умолчанию.
+                // «Дмитрий» вместо ru-ru-x-dmc-local) молча игнорировалась,                 // человек слышал голос по умолчанию.
                 android.speech.tts.Voice picked = pickVoice(voiceName);
                 if (picked != null) {
                     try {
@@ -401,7 +399,7 @@ public class TtsSpeaker {
             if (!voiceSet) {
                 Locale use = target != null ? target : Locale.getDefault();
                 if (!applyLanguageNow(t, use) && "ru".equals(use.getLanguage())) {
-                    // русского голоса в движке нет — человеку говорим именно об этом
+                    // русского голоса в движке нет, человеку говорим именно об этом
                     problem = "no_ru";
                 }
             }
@@ -448,7 +446,7 @@ public class TtsSpeaker {
         }
     };
 
-    /** один utterance даёт не больше одного done, отменённый — ни одного */
+    /** один utterance даёт не больше одного done, отменённый, ни одного */
     private void finish(String utteranceId) {
         if (genOf(utteranceId) != gen) return;
         AtomicBoolean flag = fired.get(utteranceId);
@@ -524,7 +522,7 @@ public class TtsSpeaker {
         }
     }
 
-    /** adds a phrase to the end of the queue — used for streamed answers */
+    /** adds a phrase to the end of the queue, used for streamed answers */
     public void speakAppend(String text) {
         if (text == null || text.trim().isEmpty()) return;
         synchronized (this) { problem = null; }

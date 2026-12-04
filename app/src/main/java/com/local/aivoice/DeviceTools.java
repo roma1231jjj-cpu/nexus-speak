@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 public final class DeviceTools {
 
     public static String execute(Context ctx, String action, org.json.JSONObject args) {
-        // геокодер — блокирующий вызов; на главном потоке он вешает интерфейс
+        // геокодер, блокирующий вызов; на главном потоке он вешает интерфейс
         if ("location".equals(action) || "where".equals(action)) {
             try {
                 return location(ctx);
@@ -51,7 +51,7 @@ public final class DeviceTools {
         });
         try {
             if (!latch.await(15, TimeUnit.SECONDS)) {
-                return "Действие не завершилось за 15 секунд — проверь, что происходит на экране.";
+                return "Действие не завершилось за 15 секунд, проверь, что происходит на экране.";
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -151,7 +151,7 @@ public final class DeviceTools {
                 try {
                     ctx.startActivity(i);
                     return "Открыл звонилку: " + who + " (" + number
-                            + "). Нажми вызов, чтобы позвонить — сам я не звоню.";
+                            + "). Нажми вызов, чтобы позвонить, сам я не звоню.";
                 } catch (Exception e) {
                     return "Не смог открыть звонилку: " + e;
                 }
@@ -162,7 +162,7 @@ public final class DeviceTools {
                 String number = resolveContact(ctx, to);
                 if (number == null) number = to.replaceAll("[^+0-9]", "");
                 if (number.isEmpty()) return "Не понял, кому отправить сообщение.";
-                if (text.trim().isEmpty()) return "Текст сообщения пустой — скажи, что написать.";
+                if (text.trim().isEmpty()) return "Текст сообщения пустой, скажи, что написать.";
                 // Отправки без подтверждения нет: открываем редактор SMS с готовым
                 // текстом, отправляет человек. Длинный текст остаётся одним черновиком,
                 // редактор сам разобьёт его на части при отправке.
@@ -171,7 +171,7 @@ public final class DeviceTools {
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 try {
                     ctx.startActivity(i);
-                    return "Открыл SMS для " + number + " с готовым текстом — проверь и отправь сам.";
+                    return "Открыл SMS для " + number + " с готовым текстом, проверь и отправь сам.";
                 } catch (Exception e) {
                     return "Не смог открыть SMS: " + e;
                 }
@@ -180,7 +180,7 @@ public final class DeviceTools {
                 String url = args != null ? args.optString("url", "").trim() : "";
                 if (url.isEmpty()) return "Не указан адрес.";
                 String lowUrl = url.toLowerCase(java.util.Locale.ROOT);
-                // только http(s): intent:// и javascript: — это уже запуск чужих компонентов
+                // только http(s): intent:// и javascript:, это уже запуск чужих компонентов
                 if (lowUrl.startsWith("intent:") || lowUrl.startsWith("javascript:")
                         || lowUrl.startsWith("data:") || lowUrl.startsWith("file:")) {
                     return "Такую ссылку открывать не буду.";
@@ -227,7 +227,7 @@ public final class DeviceTools {
                 try {
                     ctx.startActivity(new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    return "Открыл панель Wi-Fi. Переключить сам не могу — Android не даёт "
+                    return "Открыл панель Wi-Fi. Переключить сам не могу, Android не даёт "
                             + "приложениям менять Wi-Fi без согласия, переключи в панели.";
                 } catch (Exception e) {
                     return "Не смог открыть настройки Wi-Fi.";
@@ -237,7 +237,7 @@ public final class DeviceTools {
                 try {
                     ctx.startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    return "Открыл настройки Bluetooth. Включить сам не могу — переключи там.";
+                    return "Открыл настройки Bluetooth. Включить сам не могу, переключи там.";
                 } catch (Exception e) {
                     return "Не смог открыть настройки Bluetooth.";
                 }
@@ -290,7 +290,7 @@ public final class DeviceTools {
         try {
             ctx.startActivity(i);
             return "Открыл звонилку: " + who + " (" + number
-                    + "). Нажми вызов, чтобы позвонить — сам я не звоню.";
+                    + "). Нажми вызов, чтобы позвонить, сам я не звоню.";
         } catch (Exception e) {
             return "Не смог открыть звонилку: " + e;
         }
@@ -302,13 +302,13 @@ public final class DeviceTools {
         String number = resolveContact(ctx, to);
         if (number == null) number = to.replaceAll("[^+0-9]", "");
         if (number.isEmpty()) return "Не понял, кому отправить сообщение.";
-        if (text.trim().isEmpty()) return "Текст сообщения пустой — скажи, что написать.";
+        if (text.trim().isEmpty()) return "Текст сообщения пустой, скажи, что написать.";
         Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + number));
         i.putExtra("sms_body", text);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             ctx.startActivity(i);
-            return "Открыл SMS для " + number + " с готовым текстом — проверь и отправь сам.";
+            return "Открыл SMS для " + number + " с готовым текстом, проверь и отправь сам.";
         } catch (Exception e) {
             return "Не смог открыть SMS: " + e;
         }
@@ -366,11 +366,11 @@ public final class DeviceTools {
                     truncated = true;
                     break;
                 }
-                sb.append(c.getString(0)).append(" — ").append(c.getString(1)).append("\n");
+                sb.append(c.getString(0)).append(", ").append(c.getString(1)).append("\n");
                 n++;
             }
             if (truncated) {
-                sb.append("\n(показал первые 30 из списка — скажи имя конкретного человека, "
+                sb.append("\n(показал первые 30 из списка, скажи имя конкретного человека, "
                         + "и я найду его номер)");
             }
         } catch (SecurityException ignored) {

@@ -14,7 +14,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
 /**
- * Главный экран: только самое нужное — статус, «Голос», «Чат», настройки.
+ * Главный экран: только самое нужное, статус, «Голос», «Чат», настройки.
  * Всё остальное живёт в отдельном экране настроек.
  */
 public class MainActivity extends AppCompatActivity {
@@ -29,7 +29,6 @@ public class MainActivity extends AppCompatActivity {
         Ui.applyTheme(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        NxBlobs.apply(this);
         L.attach(this);
         Ui.applyAmoled(this);
 
@@ -93,7 +92,7 @@ public class MainActivity extends AppCompatActivity {
         boolean on = !SettingsStore.wakeEnabled(this);
         if (on && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, L.s("Сначала разреши микрофон — иначе я не услышу «нексус»"),
+            Toast.makeText(this, L.s("Сначала разреши микрофон, иначе я не услышу «нексус»"),
                     Toast.LENGTH_LONG).show();
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7);
             return;
@@ -136,14 +135,14 @@ public class MainActivity extends AppCompatActivity {
         int dim = Ui.color(this, R.attr.nxTextDim);
         String err = SettingsStore.p(this).getString("wakeErr", "");
         if (wanted && running && err != null && !err.isEmpty()) {
-            pill.setText(L.s("● %s — нажми, чтобы выключить", err));
+            pill.setText(L.s("● %s, нажми, чтобы выключить", err));
             pill.setTextColor(Ui.color(this, R.attr.nxWarn));
         } else if (wanted && running) {
             pill.setText(L.s("● Слушаю «нэксус»"));
             pill.setTextColor(green);
         } else if (wanted && !overlayGranted()) {
             // без оверлея система не даст показать панель по wake-слову
-            pill.setText(L.s("● Разреши «Поверх других приложений» — нажми"));
+            pill.setText(L.s("● Разреши «Поверх других приложений», нажми"));
             pill.setTextColor(Ui.color(this, R.attr.nxWarn));
         } else if (wanted) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
@@ -170,7 +169,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        // в фоне нечего опрашивать состояние — цикл продолжится в onResume
+        // в фоне нечего опрашивать состояние, цикл продолжится в onResume
         if (pill != null) pill.removeCallbacks(pillTick);
     }
 
@@ -187,7 +186,7 @@ public class MainActivity extends AppCompatActivity {
                 == PackageManager.PERMISSION_GRANTED;
         boolean google = android.speech.SpeechRecognizer.isRecognitionAvailable(this);
         if (!mic) {
-            stt.setText(L.s("Нет доступа к микрофону — нажми, чтобы дать"));
+            stt.setText(L.s("Нет доступа к микрофону, нажми, чтобы дать"));
             stt.setTextColor(Ui.color(this, R.attr.nxWarn));
             stt.setOnClickListener(v ->
                     requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 8));
@@ -196,7 +195,7 @@ public class MainActivity extends AppCompatActivity {
             stt.setTextColor(Ui.color(this, R.attr.nxTextDim));
             stt.setOnClickListener(null);
         } else {
-            stt.setText(L.s("Нет распознавания речи. Нажми — поставлю «Speech Services by Google»"));
+            stt.setText(L.s("Нет распознавания речи. Нажми, поставлю «Speech Services by Google»"));
             stt.setTextColor(Ui.color(this, R.attr.nxWarn));
             stt.setOnClickListener(v -> {
                 try {
@@ -226,7 +225,7 @@ public class MainActivity extends AppCompatActivity {
         if (def != null) def.setVisibility(isDefault ? View.GONE : View.VISIBLE);
         status.setOnClickListener(null);
         status.setText(isDefault
-                ? L.s("Помощник по умолчанию — Nexus Speak")
+                ? L.s("Помощник по умолчанию, Nexus Speak")
                 : L.s("Не назначен помощником: Настройки → Приложения → По умолчанию → Помощник"));
     }
 
@@ -237,13 +236,13 @@ public class MainActivity extends AppCompatActivity {
         String url = SettingsStore.url(this).trim();
         String model = SettingsStore.model(this).trim();
         if (url.isEmpty()) {
-            tv.setText(L.s("Провайдер не выбран — нажми сюда"));
+            tv.setText(L.s("Провайдер не выбран, нажми сюда"));
             tv.setTextColor(Ui.color(this, R.attr.nxWarn));
         } else if (SettingsStore.key(this).trim().isEmpty()) {
-            tv.setText(L.s("Ключ не вставлен — нажми сюда"));
+            tv.setText(L.s("Ключ не вставлен, нажми сюда"));
             tv.setTextColor(Ui.color(this, R.attr.nxWarn));
         } else if (model.isEmpty()) {
-            tv.setText(L.s("Модель не выбрана — нажми сюда"));
+            tv.setText(L.s("Модель не выбрана, нажми сюда"));
             tv.setTextColor(Ui.color(this, R.attr.nxWarn));
         } else {
             String name = Providers.detectName(url);
@@ -257,11 +256,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void animate() {
-        View globe = findViewById(R.id.headerGlobe);
-        if (globe instanceof GlobeView) {
-            ((GlobeView) globe).setBrandDots(true);
-            ((GlobeView) globe).setSpinSpeed(0.45f);
-        }
         View card = findViewById(R.id.voiceModeBtn);
         if (card != null) {
             card.setAlpha(0f);

@@ -13,14 +13,14 @@ import java.util.Date;
 import java.util.Locale;
 
 public final class App extends Application {
-    /** Android держит слушателя слабой ссылкой — без поля он умирает после GC */
+    /** Android держит слушателя слабой ссылкой, без поля он умирает после GC */
     private SharedPreferences.OnSharedPreferenceChangeListener prefListener;
 
     @Override
     public void onCreate() {
         super.onCreate();
         try { L.init(this); } catch (Throwable ignored) {}
-        // страховка: если прошлый запуск замьютил медиапоток и умер — вернуть звук
+        // страховка: если прошлый запуск замьютил медиапоток и умер, вернуть звук
         try { BeepMuter.unmute(this); } catch (Throwable ignored) {}
         try { Backup.restoreIfNeeded(this); } catch (Throwable ignored) {}
         // Probe the selected cloud voice once if it is Edge: the first answer
@@ -30,7 +30,7 @@ public final class App extends Application {
         // начинает слушать только через 2–3 секунды после запуска
         try { Warm.start(this); } catch (Throwable ignored) {}
         // проверка «есть ли движок озвучки» раньше делалась синхронно в настройках
-        // и вешала экран на 3 секунды — теперь один раз при старте, в фоне
+        // и вешала экран на 3 секунды, теперь один раз при старте, в фоне
         try { TtsProbe.start(this); } catch (Throwable ignored) {}
         // Talk window used to default to 20 s. Only an absent key is migrated:
         // a stored 20 may be the user's explicit choice and must not be changed.
@@ -85,7 +85,7 @@ public final class App extends Application {
 
     private void backupNow() {
         // Настройки меняются пачками (тема, голос, провайдер). Писать файл в
-        // «Загрузки» на каждое изменение — лишний износ и риск показать
+        // «Загрузки» на каждое изменение, лишний износ и риск показать
         // недописанный JSON; держим не чаще одного раза в минуту.
         long now = System.currentTimeMillis();
         if (now - lastBackupAt < 60_000L) {

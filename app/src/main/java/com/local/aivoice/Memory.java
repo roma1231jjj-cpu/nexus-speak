@@ -13,8 +13,8 @@ public final class Memory {
         String cur = SettingsStore.userInfo(c);
 
         if ("clear".equals(mode)) {
-            // полный стир — только явная команда «очисти всё»;
-            // «очисти память о работе» — это forget по фразе
+            // полный стир, только явная команда «очисти всё»;
+            // «очисти память о работе», это forget по фразе
             String t = text.toLowerCase(java.util.Locale.ROOT).trim();
             if (t.isEmpty() || !(t.equals("всё") || t.equals("все")
                     || t.equals("everything") || t.equals("all"))) {

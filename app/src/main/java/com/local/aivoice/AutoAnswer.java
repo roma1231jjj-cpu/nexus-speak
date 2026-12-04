@@ -121,7 +121,7 @@ public final class AutoAnswer {
                             if (SettingsStore.callAutoHangup(c)) hangUp(c);
                         });
                 greetingTts.speak(greeting);
-                // страховка: если TTS не отработал — всё равно завершаем
+                // страховка: если TTS не отработал, всё равно завершаем
                 hangupTimer = () -> {
                     if (SettingsStore.callAutoHangup(c)) hangUp(c);
                 };

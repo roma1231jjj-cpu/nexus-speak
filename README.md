@@ -1,20 +1,20 @@
-# Nexus Speak 🟣
+# Nexus Speak
 
 Русский голосовой ассистент для Android: wake-слово **«Нэксус»**, разговор голосом, чат с потоковыми ответами и управление телефоном. Работает поверх любого LLM через OpenAI-совместимый API (по умолчанию — DeepSeek через Polza.ai).
 
 <p>
-  <img src="docs/main.png" width="32%" alt="Главный экран" />
-  <img src="docs/voice.png" width="32%" alt="Голосовой режим" />
-  <img src="docs/chat.png" width="32%" alt="Чат" />
+  <img src="docs/main.png" width="32%" alt="Главный экран, тёмная тема" />
+  <img src="docs/en-settings-dark.png" width="32%" alt="Настройки, тёмная тема" />
+  <img src="docs/en-settings-light.png" width="32%" alt="Настройки, светлая тема" />
 </p>
 
-**Английский интерфейс и три темы / English UI and three themes**
+**Английский интерфейс и две темы / English UI and two themes**
 
-| Midnight | Frost | Graphite |
+| Тёмная (EN) | Светлая (EN) | Главный экран (EN) |
 |---|---|---|
-| <img src="docs/en-settings-midnight.png" width="240" alt="Midnight settings" /> | <img src="docs/en-settings-frost.png" width="240" alt="Frost settings" /> | <img src="docs/en-settings-graphite.png" width="240" alt="Graphite settings" /> |
+| <img src="docs/en-settings-dark.png" width="240" alt="Тёмная тема" /> | <img src="docs/en-settings-light.png" width="240" alt="Светлая тема" /> | <img src="docs/en-main-dark.png" width="240" alt="Главный экран" /> |
 
-Главный экран в графитовой теме (EN): [docs/en-main-graphite.png](docs/en-main-graphite.png). Скриншоты генерируются задачей `./gradlew app:shots` из реального интерфейса.
+Скриншоты генерируются задачей `./gradlew app:shots` из реального интерфейса.
 
 ## English
 
@@ -32,9 +32,9 @@
 
 **Privacy:** the app talks to the LLM provider you configure and to the TTS engine selected in Settings. Cloud TTS is on by default: answer text is sent to the free Google Translate voice; pick the system voice for offline speech. API keys are encrypted with Android Keystore (AES-GCM) in the app's private preferences and are excluded from every backup file.
 
-**Screenshots above** are the app itself: Settings in Midnight, in Frost and in Graphite (main screen in Graphite linked above), interface switched to English.
+**Screenshots above** are the app itself: Settings in the dark and in the light theme, interface switched to English.
 
-**Themes:** three named palettes, switched in Settings → «Тема / Theme» — **Midnight** (black + violet #8B5CF6), **Frost** (white + blue #2563EB) and **Graphite** (graphite + mint #46D39A). The choice is applied instantly with `recreate()`, never restarts the app, and follows the whole interface: main screen, assistant panel, chat, settings, dialogs, status bar and system widget tints.
+**Themes:** two palettes from the Nexus design system v2, switched in Settings → «Тема / Theme» — **Dark** (near-black #0B0C0E, grey steps, amber accent #E8A33D) and **Light** (warm off-white #F6F4EF, amber #9A650D). The choice is applied instantly with `recreate()`, never restarts the app, and follows the whole interface: main screen, assistant panel, chat, settings, dialogs, status bar and system widget tints.
 
 **Language:** Settings → «Язык / Language» — Русский / English. The choice is saved and applied instantly (`recreate()`), no app restart, no re-login. Voice recognition listens in the interface language (ru-RU / en-US), and cloud TTS picks Russian or English from each answer's text.
 
@@ -152,8 +152,8 @@ apksigner verify --print-certs Nexus.apk   # каким ключом подпи�
 - Учёт расходов за день.
 
 ### Внешний вид
-- Три именованные темы, переключатель в настройках рядом с языком: **Полночь** (чёрный + фиолетовый #8B5CF6), **Иней** (белый + синий #2563EB), **Графит** (графит + мята #46D39A). Плюс **AMOLED** — чистый чёрный поверх «Полночи».
-- Цвета живут в атрибутах темы, поэтому все экраны, стеклянные карточки, пузыри чата, диалоги, статус-бар и иконки системных виджетов меняются вместе с темой — без перезапуска и без отдельной разметки на каждую тему.
+- Две темы в настройках рядом с языком: **Тёмная** (почти чёрный #0B0C0E, ступени серого, акцент янтарь #E8A33D) и **Светлая** (тёплый светлый #F6F4EF, акцент #9A650D). Плюс **AMOLED** — чистый чёрный поверх тёмной. Старые «Полночь»/«Иней»/«Графит» переносятся автоматически.
+- Цвета живут в атрибутах темы, поэтому все экраны, карточки, пузыри чата, диалоги, статус-бар и иконки системных виджетов меняются вместе с темой — без перезапуска и без отдельной разметки на каждую тему.
 - Живой 2.5D-глобус, плавающие орбы с настоящими логотипами провайдеров (Anthropic, OpenAI, Gemini, DeepSeek, Kimi, Grok, Mistral, Qwen).
 - Настройки — отдельным экраном, главный экран короткий: статус, «Голос», «Чат».
 

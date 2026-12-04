@@ -1,4 +1,4 @@
-# Nexus Speak 🟣
+# Nexus Speak
 
 [![Release](https://img.shields.io/github/v/release/roma1231jjj-cpu/nexus-speak?label=release)](https://github.com/roma1231jjj-cpu/nexus-speak/releases/latest)
 [![Android](https://img.shields.io/badge/Android-13%2B-3DDC84)](https://github.com/roma1231jjj-cpu/nexus-speak/releases/latest)
@@ -11,11 +11,11 @@ A voice assistant for Android that talks to **your own** AI provider. Wake word,
 
 **Русская версия:** [README.md](README.md) · **Screenshots:** [docs/](docs)
 
-| Midnight | Frost | Graphite |
+| Dark (EN) | Light (EN) | Main screen (EN) |
 |---|---|---|
-| <img src="docs/en-settings-midnight.png" width="240" alt="Midnight settings" /> | <img src="docs/en-settings-frost.png" width="240" alt="Frost settings" /> | <img src="docs/en-settings-graphite.png" width="240" alt="Graphite settings" /> |
+| <img src="docs/en-settings-dark.png" width="240" alt="Dark theme" /> | <img src="docs/en-settings-light.png" width="240" alt="Light theme" /> | <img src="docs/en-main-dark.png" width="240" alt="Main screen" /> |
 
-The main screen in Graphite: [docs/en-main-graphite.png](docs/en-main-graphite.png). Screenshots are generated from the real interface by `./gradlew app:shots`.
+Screenshots are generated from the real interface by `./gradlew app:shots`.
 
 ## Table of contents
 
@@ -150,11 +150,10 @@ Three named themes next to the language switch:
 
 | Theme | Palette |
 |---|---|
-| **Midnight** | black + violet #8B5CF6 |
-| **Frost** | white + blue #2563EB |
-| **Graphite** | graphite + mint #46D39A |
+| **Dark** | near-black #0B0C0E + amber #E8A33D |
+| **Light** | warm off-white #F6F4EF + amber #9A650D |
 
-Plus **AMOLED** — pure black on top of Midnight. Colours live in theme attributes, so every screen, glass card, chat bubble, dialog, status bar and system widget icon changes together — no restart, no per-theme layouts. A live 2.5D globe and floating provider orbs (Anthropic, OpenAI, Gemini, DeepSeek, Kimi, Grok, Mistral, Qwen) come from the same source.
+Plus **AMOLED** — pure black on top of Dark. Colours live in theme attributes, so every screen, card, chat bubble, dialog, status bar and system widget icon changes together — no restart, no per-theme layouts.
 
 ## Build from source
 

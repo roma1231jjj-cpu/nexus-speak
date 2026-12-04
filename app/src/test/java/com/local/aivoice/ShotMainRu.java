@@ -14,6 +14,6 @@ public class ShotMainRu {
     @Test
     public void shot() throws Exception {
         ShotBase.assumeShots();
-        ShotBase.snap(MainActivity.class, "graphite", "ru", "main", 2600);
+        ShotBase.snap(MainActivity.class, "dark", "ru", "main", 2600);
     }
 }

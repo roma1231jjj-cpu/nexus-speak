@@ -122,7 +122,7 @@ public final class WebTools {
 
     /**
      * SSRRF-политика: по http:// доступны только loopback и частные IPv4
-     * (локальные серверы), всё остальное — только по https. Для https держим
+     * (локальные серверы), всё остальное, только по https. Для https держим
      * прежний запрет локальных/зарезервированных адресов.
      */
     private static void validate(String url) throws Exception {
@@ -139,7 +139,7 @@ public final class WebTools {
         if ("http".equals(scheme)) {
             if (!Net.isPlainHttpAllowed(host)) {
                 throw new Exception("по http:// доступны только адреса локальной сети "
-                        + "— для интернета используйте https://");
+                        + ", для интернета используйте https://");
             }
             return;
         }

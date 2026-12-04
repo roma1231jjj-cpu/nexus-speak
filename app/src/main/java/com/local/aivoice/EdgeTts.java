@@ -24,12 +24,12 @@ import okhttp3.WebSocketListener;
  *
  * TrustedClientToken больше не зашит в код: старый постоянный ключ сервер
  * отвергает, а свежий выдаётся только самому клиенту Edge. Поэтому запрос
- * уходит без него, и если сервер отвечает отказом — возвращаем честную
+ * уходит без него, и если сервер отвечает отказом, возвращаем честную
  * ошибку, а не пустой «успех».
  */
 final class EdgeTts {
 
-    /** сервер ответил отказом (401/403/404) — это повод не пытаться снова, но не повод врать */
+    /** сервер ответил отказом (401/403/404), это повод не пытаться снова, но не повод врать */
     static final class Refused extends Exception {
         final int code;
         Refused(int code, String message) {
@@ -57,7 +57,7 @@ final class EdgeTts {
         return "ru-RU-SvetlanaNeural";
     }
 
-    /** https/wss — шифрованные; ws:// допустим только в локальной сети */
+    /** https/wss, шифрованные; ws:// допустим только в локальной сети */
     private static String insecurity(String url) {
         String u = url == null ? "" : url.trim().toLowerCase(Locale.ROOT);
         if (u.startsWith("wss://") || u.startsWith("https://")) return null;
@@ -135,7 +135,7 @@ final class EdgeTts {
         if (out.length > 500) return out;
         if (refused[0] != 0) {
             throw new Refused(refused[0], L.s("Edge отклонил запрос (HTTP %s)"
-                    + ". Он временно недоступен — выбери другой движок озвучки.", refused[0]));
+                    + ". Он временно недоступен, выбери другой движок озвучки.", refused[0]));
         }
         if (!finished || error[0] != null) {
             throw new Exception(error[0] == null ? "нет ответа" : error[0]);

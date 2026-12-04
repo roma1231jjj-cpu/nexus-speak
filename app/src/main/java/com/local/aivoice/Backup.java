@@ -28,12 +28,12 @@ import java.util.zip.ZipInputStream;
  * Резервная копия настроек.
  *
  * Две копии:
- *  - полная приватная — files/settings-backup.json (внутри приложения, переживает обновление,
+ *  - полная приватная, files/settings-backup.json (внутри приложения, переживает обновление,
  *    но исчезает вместе с приложением, поэтому не единственный путь восстановления);
- *  - публичная — «Загрузки/Nexus Speak/nexus-settings-backup.json»: без API-ключей и без
+ *  - публичная, «Загрузки/Nexus Speak/nexus-settings-backup.json»: без API-ключей и без
  *    личных данных (userInfo, callGreeting), чтобы файл можно было показать/переслать.
  *
- * Восстановление — через SAF (ACTION_OPEN_DOCUMENT): пользователь сам выбирает JSON или ZIP
+ * Восстановление, через SAF (ACTION_OPEN_DOCUMENT): пользователь сам выбирает JSON или ZIP
  * после переустановки, файл читается через ContentResolver.openInputStream. Автоматическое
  * восстановление при старте пробует приватную копию и ранее выбранный документ.
  */
@@ -145,7 +145,7 @@ public final class Backup {
 
     private static boolean needsRestore(Context c) {
         SharedPreferences p = SettingsStore.p(c);
-        // восстановление — только один раз за установку: иначе стёртый пользователем
+        // восстановление, только один раз за установку: иначе стёртый пользователем
         // ключ возвращался из копии при каждом запуске
         if (p.getBoolean("backupRestored", false)) return false;
         return p.getString("url", "").isEmpty() && SettingsStore.key(c).isEmpty();
@@ -276,7 +276,7 @@ public final class Backup {
         return new JSONObject(s);
     }
 
-    /** null, если файл больше лимита — копия настроек больше мегабайт не бывает */
+    /** null, если файл больше лимита, копия настроек больше мегабайт не бывает */
     private static byte[] readLimited(InputStream in, int limit) throws Exception {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];

@@ -24,10 +24,12 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <com.local.aivoice.GlobeView
+            <View
                 android:id="@+id/globe"
-                android:layout_width="52dp"
-                android:layout_height="52dp" />
+                android:layout_width="10dp"
+                android:layout_height="10dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/status_dot" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -43,9 +45,8 @@
                     android:maxLines="2"
                     android:ellipsize="end"
                     android:text="Запуск…"
-                    android:textColor="?attr/nxTextMain"
-                    android:textSize="17sp"
-                    android:textStyle="bold" />
+                    android:textAppearance="@style/Nx.Heading"
+                    android:textColor="?attr/nxTextMain" />
 
                 <TextView
                     android:id="@+id/hint"
@@ -54,8 +55,8 @@
                     android:layout_marginTop="2dp"
                     android:maxLines="3"
                     android:ellipsize="end"
-                    android:textColor="?attr/nxTextDim"
-                    android:textSize="12sp" />
+                    android:textAppearance="@style/Nx.Caption"
+                    android:textColor="?attr/nxTextDim" />
             </LinearLayout>
 
             <ImageButton

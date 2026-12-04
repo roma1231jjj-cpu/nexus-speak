@@ -56,7 +56,6 @@ public class SettingsActivity extends AppCompatActivity {
         Ui.applyTheme(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
-        NxBlobs.apply(this);
         L.attach(this);
         findViewById(R.id.backBtn).setOnClickListener(v -> finish());
         Ui.applyAmoled(this);
@@ -169,7 +168,7 @@ public class SettingsActivity extends AppCompatActivity {
             boolean on = ((android.widget.CheckBox) v).isChecked();
             String key = Ui.themeKey(this);
             SettingsStore.setAmoled(this, on);
-            if (on && Ui.THEME_FROST.equals(key)) key = Ui.THEME_MIDNIGHT;
+            if (on && Ui.THEME_LIGHT.equals(key)) key = Ui.THEME_DARK;
             saveScrollForRecreate();
             Ui.setTheme(this, key);
         });
@@ -190,7 +189,7 @@ public class SettingsActivity extends AppCompatActivity {
                     && ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG)
                     != PackageManager.PERMISSION_GRANTED) {
                 Toast.makeText(this, L.s("Без «Журнала звонков» Android не пришлёт номер "
-                        + "звонящего — скажу просто «неизвестный номер»"), Toast.LENGTH_LONG).show();
+                        + "звонящего, скажу просто «неизвестный номер»"), Toast.LENGTH_LONG).show();
             }
             saveAnnounce();
         });
@@ -260,7 +259,6 @@ public class SettingsActivity extends AppCompatActivity {
         animateCards();
 
         if (BuildConfig.SAFE_MODE) {
-            try { findViewById(R.id.orbsView).setVisibility(View.GONE); } catch (Throwable ignored) {}
             modelCatalogStatus.setText(L.s("Безопасный режим: загрузка моделей отключена"));
         } else {
             loadModels();
@@ -268,7 +266,7 @@ public class SettingsActivity extends AppCompatActivity {
         }
     }
 
-    /** stagger fade+slide-in for every card — kills the "wooden" feel */
+    /** stagger fade+slide-in for every card, kills the "wooden" feel */
     private void animateCards() {
         android.view.ViewGroup content = findViewById(R.id.mainContent);
         if (content == null) return;
@@ -285,11 +283,6 @@ public class SettingsActivity extends AppCompatActivity {
                     .setDuration(320)
                     .start();
             if (card) i++;
-        }
-        View globe = findViewById(R.id.headerGlobe);
-        if (globe instanceof GlobeView) {
-            ((GlobeView) globe).setBrandDots(true);
-            ((GlobeView) globe).setSpinSpeed(0.45f);
         }
     }
 
@@ -325,7 +318,7 @@ public class SettingsActivity extends AppCompatActivity {
 
 
         // выбор модели сохраняем сразу: раньше он жил только в памяти и терялся,
-        // если уйти с экрана, не нажав «Сохранить» — чат потом писал «Модель не выбрана»
+        // если уйти с экрана, не нажав «Сохранить», чат потом писал «Модель не выбрана»
         modelSel.setOnClickListener(v -> pickModel(false, false, value -> {
             modelValue = value;
             renderModel(modelSel, value);
@@ -387,8 +380,8 @@ public class SettingsActivity extends AppCompatActivity {
         if (allowEmpty) rows.add(ChoiceDialog.Row.item(L.s("Без фолбэка"), L.s("не использовать резервную"), ""));
 
         rows.add(ChoiceDialog.Row.header(visionOnly
-                ? L.s("Все модели (с картинками) — %d", catalog.size())
-                : L.s("Все модели — %d", catalog.size())));
+                ? L.s("Все модели (с картинками), %d", catalog.size())
+                : L.s("Все модели, %d", catalog.size())));
         if (catalog.isEmpty()) {
             rows.add(ChoiceDialog.Row.item(L.s("Каталог не загружен"),
                     L.s("нажми «Модели и API» → обнови каталог"), ""));
@@ -442,7 +435,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void renderModel(TextView v, String id) {
         if (id == null || id.isEmpty()) {
-            v.setText(L.s("— не выбрано —"));
+            v.setText(L.s("не выбрано"));
             return;
         }
         String price = "";
@@ -589,7 +582,7 @@ public class SettingsActivity extends AppCompatActivity {
         } else if (CloudTts.EDGE.equals(p)) {
             // в России Edge отдаёт 403: человек должен видеть причину, а не искать баг
             cloudHint.setText(CloudTts.edgeBlocked()
-                    ? L.s("Edge из России недоступен (403) — говорит голос движка телефона. Выбери его в списке «Голос озвучки».")
+                    ? L.s("Edge из России недоступен (403), говорит голос движка телефона. Выбери его в списке «Голос озвучки».")
                     : L.s("Бесплатно и без ключа: нейроголоса Microsoft. Нужен интернет."));
         } else if (key.trim().isEmpty()) {
             cloudHint.setText(CloudTts.ELEVEN.equals(p)
@@ -603,7 +596,7 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     /** одна кнопка на всё: показывает, что именно произошло, вместо тишины */
-    /** «ru» рядом с названием сервиса выглядит как баг — пишем по-человечески */
+    /** «ru» рядом с названием сервиса выглядит как баг, пишем по-человечески */
     private String prettyCloudVoice(String provider, String voice) {
         if (voice == null || voice.isEmpty()) return L.s("по умолчанию");
         if (CloudTts.FREE.equals(provider)) return L.s("Русский · женский (Google)");
@@ -650,7 +643,7 @@ public class SettingsActivity extends AppCompatActivity {
         final TtsSpeaker t = new TtsSpeaker(this, ttsValue, SettingsStore.voiceVolume(this),
                 SettingsStore.ttsRate(this), SettingsStore.ttsPitch(this),
                 SettingsStore.ttsVoice(this), () -> runOnUiThread(() ->
-                        status.setText(L.s("Готово. Если не слышно — проверь громкость медиа"))));
+                        status.setText(L.s("Готово. Если не слышно, проверь громкость медиа"))));
         testSpeaker = t;
         t.setStateListener(speaking -> runOnUiThread(() -> {
             if (speaking) status.setText(L.s("Говорю…"));
@@ -663,7 +656,7 @@ public class SettingsActivity extends AppCompatActivity {
             switch (problem) {
                 case "cloud":
                     status.setTextColor(Ui.color(this, R.attr.nxWarn));
-                    status.setText(L.s("Облако не ответило — сказал голосом телефона. Проверь интернет и ключ"));
+                    status.setText(L.s("Облако не ответило, сказал голосом телефона. Проверь интернет и ключ"));
                     break;
                 case "no_ru":
                     status.setTextColor(Ui.color(this, R.attr.nxWarn));
@@ -671,11 +664,11 @@ public class SettingsActivity extends AppCompatActivity {
                     break;
                 case "voice_missing":
                     status.setTextColor(Ui.color(this, R.attr.nxWarn));
-                    status.setText(L.s("Выбранный голос не найден в движке — сказал голосом по умолчанию. Выбери голос из списка заново"));
+                    status.setText(L.s("Выбранный голос не найден в движке, сказал голосом по умолчанию. Выбери голос из списка заново"));
                     break;
                 default:
                     status.setTextColor(Ui.color(this, R.attr.nxDanger));
-                    status.setText(L.s("Синтез речи не отвечает — поставь «Речевые службы Google»"));
+                    status.setText(L.s("Синтез речи не отвечает, поставь «Речевые службы Google»"));
                     break;
             }
         }, 6000);
@@ -698,7 +691,7 @@ public class SettingsActivity extends AppCompatActivity {
         final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         h.postDelayed(() -> {
             if (!t.isCloud() && t.problem() != null) {
-                Toast.makeText(this, L.t(this, "Облако не ответило: %s — проверь ключ и интернет",
+                Toast.makeText(this, L.t(this, "Облако не ответило: %s, проверь ключ и интернет",
                         t.problem()), Toast.LENGTH_LONG).show();
             }
         }, 6000);
@@ -761,7 +754,7 @@ public class SettingsActivity extends AppCompatActivity {
         }
         List<PromptTemplates.UserPrompt> mine = PromptTemplates.userList(this);
         rows.add(ChoiceDialog.Row.header(mine.isEmpty()
-                ? L.s("Мои промпты — пока пусто") : L.t(this, "Мои промпты (%d)", mine.size())));
+                ? L.s("Мои промпты, пока пусто") : L.t(this, "Мои промпты (%d)", mine.size())));
         for (PromptTemplates.UserPrompt p : mine) {
             rows.add(p.name.equals(selected)
                     ? ChoiceDialog.Row.checked(L.s(p.name), ellipsize(p.text, 90), "@user:" + p.name)
@@ -910,16 +903,13 @@ public class SettingsActivity extends AppCompatActivity {
         android.widget.RadioGroup themeGroup = findViewById(R.id.themeGroup);
         if (themeGroup == null) return;
         String key = Ui.themeKey(this);
-        if (Ui.THEME_FROST.equals(key)) themeGroup.check(R.id.themeFrost);
-        else if (Ui.THEME_GRAPHITE.equals(key)) themeGroup.check(R.id.themeGraphite);
-        else themeGroup.check(R.id.themeMidnight);
+        if (Ui.THEME_LIGHT.equals(key)) themeGroup.check(R.id.themeLight);
+        else themeGroup.check(R.id.themeDark);
         themeGroup.setOnCheckedChangeListener((g, id) -> {
-            if (id != R.id.themeMidnight && id != R.id.themeFrost
-                    && id != R.id.themeGraphite) return;
-            String next = id == R.id.themeFrost ? Ui.THEME_FROST
-                    : id == R.id.themeGraphite ? Ui.THEME_GRAPHITE : Ui.THEME_MIDNIGHT;
+            if (id != R.id.themeDark && id != R.id.themeLight) return;
+            String next = id == R.id.themeLight ? Ui.THEME_LIGHT : Ui.THEME_DARK;
             if (next.equals(Ui.themeKey(this))) return;
-            if (Ui.THEME_FROST.equals(next) && SettingsStore.amoled(this)) {
+            if (Ui.THEME_LIGHT.equals(next) && SettingsStore.amoled(this)) {
                 SettingsStore.setAmoled(this, false);
                 android.widget.CheckBox cb = findViewById(R.id.amoledCb);
                 if (cb != null) cb.setChecked(false);
@@ -1013,7 +1003,7 @@ public class SettingsActivity extends AppCompatActivity {
             String prevUrl = Providers.norm(SettingsStore.url(this));
             SettingsStore.p(this).edit().putString("url", value).apply();
             if (!prevUrl.equals(Providers.norm(value))) {
-                // у нового провайдера свои имена моделей и свой ключ — старый
+                // у нового провайдера свои имена моделей и свой ключ, старый
                 // ключ от чужого сервиса только давал 401 после переключения
                 SecretStore.put(this, "key", "");
                 if (keyEt != null) keyEt.setText("");
@@ -1033,7 +1023,7 @@ public class SettingsActivity extends AppCompatActivity {
                 renderModel(findViewById(R.id.visionFbSel), "");
             }
             if (p != null && p.keyUrl != null && SettingsStore.key(this).trim().isEmpty()) {
-                Toast.makeText(this, L.t(this, "Ключ для %s — открою страницу", p.name), Toast.LENGTH_LONG).show();
+                Toast.makeText(this, L.t(this, "Ключ для %s, открою страницу", p.name), Toast.LENGTH_LONG).show();
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(p.keyUrl)));
                 } catch (Throwable ignored) {
@@ -1079,7 +1069,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     private void loadModels() {
         if (SettingsStore.url(this).trim().isEmpty()) {
-            modelCatalogStatus.setText(L.s("Провайдер не выбран — нажми «Выбрать провайдера»"));
+            modelCatalogStatus.setText(L.s("Провайдер не выбран, нажми «Выбрать провайдера»"));
             return;
         }
         if (SettingsStore.key(this).trim().isEmpty()) {
@@ -1120,14 +1110,14 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     /**
-     * Тихая проверка — только проверка. Раньше каждое открытие настроек при
+     * Тихая проверка, только проверка. Раньше каждое открытие настроек при
      * включённом автообновлении начинало качать десятки мегабайт без спроса; теперь
      * скачивание происходит лишь по нажатию «Проверить обновления».
      */
     private void checkUpdatesSilently() {
         UpdateChecker.checkOnly(this, (msg, newer, apkUrl, name) -> {
             updateStatus.setText(newer
-                    ? L.s("%s — нажми «Проверить обновления», чтобы скачать", msg)
+                    ? L.s("%s, нажми «Проверить обновления», чтобы скачать", msg)
                     : msg);
         });
     }
@@ -1169,7 +1159,7 @@ public class SettingsActivity extends AppCompatActivity {
                                 UpdateChecker.install(SettingsActivity.this, apk))
                         .setNegativeButton(L.s("Позже"), (d, w) ->
                                 Toast.makeText(SettingsActivity.this,
-                                        L.s("Файл сохранён — установишь позже через «Проверить обновления»"),
+                                        L.s("Файл сохранён, установишь позже через «Проверить обновления»"),
                                         Toast.LENGTH_LONG).show())
                         .show();
             }
@@ -1184,7 +1174,7 @@ public class SettingsActivity extends AppCompatActivity {
         boolean me = DefaultCheck.isDefaultAssistant(this);
         t.setText(me
                 ? L.s("Помощник по умолчанию: Nexus Speak")
-                : L.s("Помощник по умолчанию: не Nexus Speak — поэтому зажатие открывает чужого ассистента"));
+                : L.s("Помощник по умолчанию: не Nexus Speak, поэтому зажатие открывает чужого ассистента"));
         t.setTextColor(me ? Ui.color(this, R.attr.nxOk) : Ui.color(this, R.attr.nxWarn));
     }
 
@@ -1209,10 +1199,10 @@ public class SettingsActivity extends AppCompatActivity {
         new androidx.appcompat.app.AlertDialog.Builder(this)
                 .setTitle(L.s("Как назначить Nexus Speak помощником"))
                 .setMessage(L.s("1. Нажми «Открыть выбор помощника».\n"
-                        + "2. Выбери Nexus Speak (в некоторых прошивках — «Приложения по умолчанию → Помощник»).\n"
-                        + "3. Зажми кнопку — откроется Нэксус.\n\n"
+                        + "2. Выбери Nexus Speak (в некоторых прошивках, «Приложения по умолчанию → Помощник»).\n"
+                        + "3. Зажми кнопку, откроется Нэксус.\n\n"
                         + "Если продолжает открываться другой ассистент: отключи его у него самого "
-                        + "(в настройках приложения — «запуск по кнопке», «по кнопке наушников»). "
+                        + "(в настройках приложения, «запуск по кнопке», «по кнопке наушников»). "
                         + "Список выбора Android показывает, только когда помощник не назначен."))
                 .setPositiveButton(L.s("Понятно"), null)
                 .show();
@@ -1276,7 +1266,7 @@ public class SettingsActivity extends AppCompatActivity {
         sttTimeout = () -> {
             if (!finished[0]) {
                 finished[0] = true;
-                Toast.makeText(this, L.s("Распознавание не ответило за 8 секунд — движок не работает"),
+                Toast.makeText(this, L.s("Распознавание не ответило за 8 секунд, движок не работает"),
                         Toast.LENGTH_LONG).show();
                 try { rec.destroy(); } catch (Throwable ignored) { }
             }
@@ -1480,7 +1470,7 @@ public class SettingsActivity extends AppCompatActivity {
         sb.append(mark(pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())))
                 .append(L.s(" Без ограничений батареи\n"));
         sb.append(mark(overlayGranted())).append(L.s(" Поверх других приложений (чтобы панель открывалась по слову из фона)\n"));
-        sb.append(L.s("\nГалочка — работает. Крестик — нет: нажми «Разрешить всё» "
+        sb.append(L.s("\nГалочка, работает. Крестик, нет: нажми «Разрешить всё» "
                 + "или включи нужное в настройках телефона."));
 
         new androidx.appcompat.app.AlertDialog.Builder(this)
@@ -1517,7 +1507,7 @@ public class SettingsActivity extends AppCompatActivity {
     private boolean ttsAvailable() {
         Boolean known = TtsProbe.known();
         if (known != null) return known;
-        // пока не знаем — не пугаем крестиком и не вешаем экран
+        // пока не знаем, не пугаем крестиком и не вешаем экран
         try { TtsProbe.start(this); } catch (Throwable ignored) {}
         return true;
     }
@@ -1718,7 +1708,7 @@ public class SettingsActivity extends AppCompatActivity {
         VoiceCatalog.fetch(this, SettingsStore.ttsEngine(this), (voices, error) -> runOnUiThread(() -> {
             if (voices == null || voices.isEmpty()) {
                 Toast.makeText(this, error != null ? error
-                        : L.s("Русских голосов не нашлось — установи «Речевые службы Google»"),
+                        : L.s("Русских голосов не нашлось, установи «Речевые службы Google»"),
                         Toast.LENGTH_LONG).show();
                 return;
             }
@@ -1736,7 +1726,7 @@ public class SettingsActivity extends AppCompatActivity {
                 SettingsStore.setVoiceShape(this, SettingsStore.ttsRate(this),
                         SettingsStore.ttsPitch(this), row.value);
                 // v1.9.3: выбранный голос движка не слышен, пока включён облачный
-                // синтез — он говорит своим голосом. Выбор местного голоса = выбор
+                // синтез, он говорит своим голосом. Выбор местного голоса = выбор
                 // движка телефона, поэтому облако выключаем сами.
                 if (row.value != null && !row.value.isEmpty() && !CloudTts.provider(this).isEmpty()) {
                     cloudValue = "";
@@ -1745,7 +1735,7 @@ public class SettingsActivity extends AppCompatActivity {
                             .putString("ttsCloudVoice", "")
                             .apply();
                     renderCloud();
-                    Toast.makeText(this, L.s("Облачный голос выключен — говорит выбранный голос движка"),
+                    Toast.makeText(this, L.s("Облачный голос выключен, говорит выбранный голос движка"),
                             Toast.LENGTH_LONG).show();
                 }
                 renderVoiceShape();
@@ -1822,7 +1812,7 @@ public class SettingsActivity extends AppCompatActivity {
             } catch (Exception ignored) {
             }
             cv.setVisibility(View.VISIBLE);
-            cv.setText(L.s("⚠ Последний краш:\n%s\n(тап — очистить)", tail));
+            cv.setText(L.s("⚠ Последний краш:\n%s\n(тап, очистить)", tail));
             cv.setOnClickListener(v2 -> {
                 crash.delete();
                 cv.setVisibility(View.GONE);

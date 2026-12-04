@@ -5,19 +5,6 @@
     android:layout_height="match_parent"
     android:background="?attr/nxBg">
 
-    <!-- живой фон: логотипы провайдеров летают вокруг глобуса -->
-    <com.local.aivoice.FloatingOrbsView
-        android:id="@+id/chatOrbs"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-
-    <com.local.aivoice.GlobeView
-        android:id="@+id/chatGlobe"
-        android:layout_width="330dp"
-        android:layout_height="330dp"
-        android:layout_gravity="center"
-        android:alpha="0.30" />
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -56,17 +43,16 @@
                     android:ellipsize="end"
                     android:singleLine="true"
                     android:text="Нэксус"
-                    android:textColor="?attr/nxTextMain"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
+                    android:textAppearance="@style/Nx.Heading"
+                    android:textColor="?attr/nxTextMain" />
 
                 <TextView
                     android:id="@+id/chatState"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="онлайн"
-                    android:textColor="?attr/nxTextDim"
-                    android:textSize="11sp" />
+                    android:textAppearance="@style/Nx.MonoLabel"
+                    android:textColor="?attr/nxTextDim" />
             </LinearLayout>
 
             <Button
@@ -78,7 +64,7 @@
                 android:text="История"
                 android:textAllCaps="false"
                 android:textColor="?attr/nxTextMain"
-                android:textSize="13sp"
+                android:textAppearance="@style/Nx.Caption"
                 app:backgroundTint="@null" />
 
             <ImageButton
@@ -199,9 +185,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:text="Нэксус"
-            android:textColor="?attr/nxTextMain"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:textAppearance="@style/Nx.Title"
+            android:textColor="?attr/nxTextMain" />
 
         <TextView
             android:id="@+id/sheetWakeState"
@@ -209,8 +194,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="Прослушка выключена"
-            android:textColor="?attr/nxTextDim"
-            android:textSize="12.5sp" />
+            android:textAppearance="@style/Nx.Caption"
+            android:textColor="?attr/nxTextDim" />
 
         <Button
             android:id="@+id/sheetTalkBtn"
@@ -224,9 +209,8 @@
             android:paddingHorizontal="18dp"
             android:text="Поговорить голосом"
             android:textAllCaps="false"
+            android:textAppearance="@style/Nx.BodyStrong"
             android:textColor="?attr/nxOnPrimary"
-            android:textSize="15.5sp"
-            android:textStyle="bold"
             app:backgroundTint="@null" />
 
         <Button
@@ -237,8 +221,8 @@
             android:background="@drawable/btn_ghost"
             android:text="Настройки"
             android:textAllCaps="false"
+            android:textAppearance="@style/Nx.BodyStrong"
             android:textColor="?attr/nxTextMain"
-            android:textSize="14sp"
             app:backgroundTint="@null" />
 
         <LinearLayout
@@ -262,8 +246,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Слушать «Нэксус»"
-                    android:textColor="?attr/nxTextMain"
-                    android:textSize="15sp" />
+                    android:textAppearance="@style/Nx.Body"
+                    android:textColor="?attr/nxTextMain" />
 
                 <TextView
                     android:id="@+id/sheetWakeHint"

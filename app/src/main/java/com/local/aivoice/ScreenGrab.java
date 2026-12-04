@@ -60,7 +60,7 @@ public final class ScreenGrab {
     public static String capture(Context ctx) {
         denied = false;
         // На Android 14 один MediaProjection нельзя использовать для повторного
-        // createVirtualDisplay — спрашиваем разрешение заново.
+        // createVirtualDisplay, спрашиваем разрешение заново.
         boolean haveProjection = ScreenGrabService.projection != null
                 && android.os.Build.VERSION.SDK_INT < 34;
         if (!haveProjection) {
@@ -78,7 +78,7 @@ public final class ScreenGrab {
         }
         Bitmap bmp = ScreenGrabService.take(ctx);
         if (android.os.Build.VERSION.SDK_INT >= 34) {
-            // на 14 повторно использовать проекцию нельзя — гасим сервис,
+            // на 14 повторно использовать проекцию нельзя, гасим сервис,
             // иначе висит уведомление «может снимать экран»
             ScreenGrabService.releaseProjection();
             try { ctx.stopService(new Intent(ctx, ScreenGrabService.class)); } catch (Throwable ignored) {}

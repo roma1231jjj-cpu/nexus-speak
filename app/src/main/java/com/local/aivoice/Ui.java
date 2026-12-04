@@ -13,9 +13,8 @@ import androidx.core.content.ContextCompat;
 
 public final class Ui {
 
-    public static final String THEME_MIDNIGHT = "midnight";
-    public static final String THEME_FROST = "frost";
-    public static final String THEME_GRAPHITE = "graphite";
+    public static final String THEME_DARK = "dark";
+    public static final String THEME_LIGHT = "light";
 
     public static boolean isAmoled(Activity a) {
         return SettingsStore.amoled(a);
@@ -23,27 +22,24 @@ public final class Ui {
 
     public static String themeKey(Context c) {
         String v = SettingsStore.p(c).getString("theme", "");
-        if (THEME_MIDNIGHT.equals(v) || THEME_FROST.equals(v) || THEME_GRAPHITE.equals(v)) return v;
+        // старые темы «Полночь»/«Графит» уходят в тёмную v2, «Иней», в светлую v2
+        if (THEME_LIGHT.equals(v)) return THEME_LIGHT;
+        if (THEME_DARK.equals(v) || "midnight".equals(v) || "graphite".equals(v)) return THEME_DARK;
         int legacy = SettingsStore.p(c).getInt("themeMode", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
-        if (legacy == AppCompatDelegate.MODE_NIGHT_NO) return THEME_FROST;
-        if (legacy == AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM) {
-            int ui = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-            return ui == Configuration.UI_MODE_NIGHT_YES ? THEME_MIDNIGHT : THEME_FROST;
-        }
-        return THEME_MIDNIGHT;
+        if (legacy == AppCompatDelegate.MODE_NIGHT_NO) return THEME_LIGHT;
+        return THEME_DARK;
     }
 
     public static int nightMode(Context c) {
         if (SettingsStore.amoled(c)) return AppCompatDelegate.MODE_NIGHT_YES;
-        return THEME_FROST.equals(themeKey(c))
+        return THEME_LIGHT.equals(themeKey(c))
                 ? AppCompatDelegate.MODE_NIGHT_NO : AppCompatDelegate.MODE_NIGHT_YES;
     }
 
     public static void setTheme(Context c, String key) {
-        String k = THEME_MIDNIGHT;
-        if (THEME_FROST.equals(key)) k = THEME_FROST;
-        else if (THEME_GRAPHITE.equals(key)) k = THEME_GRAPHITE;
-        int mode = THEME_FROST.equals(k)
+        String k = THEME_DARK;
+        if (THEME_LIGHT.equals(key)) k = THEME_LIGHT;
+        int mode = THEME_LIGHT.equals(k)
                 ? AppCompatDelegate.MODE_NIGHT_NO : AppCompatDelegate.MODE_NIGHT_YES;
         SettingsStore.p(c).edit().putString("theme", k).putInt("themeMode", mode).apply();
         if (AppCompatDelegate.getDefaultNightMode() != mode) {
@@ -62,7 +58,7 @@ public final class Ui {
         return Color.WHITE;
     }
 
-    /** светлая ли фоновая поверхность темы — по яркости nxBg */
+    /** светлая ли фоновая поверхность темы, по яркости nxBg */
     public static boolean isLightTheme(Context c) {
         int bg = color(c, R.attr.nxBg);
         double l = 0.2126 * Color.red(bg) + 0.7152 * Color.green(bg) + 0.0722 * Color.blue(bg);
@@ -91,13 +87,11 @@ public final class Ui {
         String k = themeKey(a);
         if (SettingsStore.amoled(a)) return R.style.Theme_AIAssistant_Amoled;
         if (translucent) {
-            if (THEME_FROST.equals(k)) return R.style.Theme_AIAssistant_Frost_Assistant;
-            if (THEME_GRAPHITE.equals(k)) return R.style.Theme_AIAssistant_Graphite_Assistant;
-            return R.style.Theme_AIAssistant_Midnight_Assistant;
+            if (THEME_LIGHT.equals(k)) return R.style.Theme_AIAssistant_Light_Assistant;
+            return R.style.Theme_AIAssistant_Dark_Assistant;
         }
-        if (THEME_FROST.equals(k)) return R.style.Theme_AIAssistant_Frost;
-        if (THEME_GRAPHITE.equals(k)) return R.style.Theme_AIAssistant_Graphite;
-        return R.style.Theme_AIAssistant_Midnight;
+        if (THEME_LIGHT.equals(k)) return R.style.Theme_AIAssistant_Light;
+        return R.style.Theme_AIAssistant_Dark;
     }
 
     public static void applyAmoled(Activity a) {
@@ -111,10 +105,8 @@ public final class Ui {
                 }
             }
             if (root != null) repaint(root);
-            View orbs = a.findViewById(R.id.orbsView);
-            if (orbs != null) orbs.setVisibility(View.GONE);
             View sheet = a.findViewById(R.id.sheet);
-            if (sheet != null) sheet.setBackgroundColor(0xFF08080C);
+            if (sheet != null) sheet.setBackgroundColor(0xFF121417);
             a.getWindow().setStatusBarColor(Color.BLACK);
             a.getWindow().setNavigationBarColor(Color.BLACK);
         } catch (Throwable ignored) {

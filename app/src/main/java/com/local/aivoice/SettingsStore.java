@@ -39,7 +39,7 @@ public class SettingsStore {
     public static String key(Context c) { return SecretStore.get(c, "key"); }
     public static String model(Context c) {
         String m = p(c).getString("model", DEFAULT_MODEL).trim();
-        // если основная не выбрана, а резервная есть — работать на резервной,
+        // если основная не выбрана, а резервная есть, работать на резервной,
         // а не показывать «Модель не выбрана»
         if (m.isEmpty()) m = p(c).getString("textFallback", DEFAULT_TEXT_FALLBACK).trim();
         return m;

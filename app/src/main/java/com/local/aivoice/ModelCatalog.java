@@ -27,8 +27,7 @@ public final class ModelCatalog {
     public static void fetch(String url, String key, Cb cb) {
         new Thread(() -> {
             // Каталог идёт с тем же ключом, что и чат: открытый http:// вне
-            // локальной сети так же недопустим, как и в LlmClient. Проверка —
-            // внутри фонового потока: она резолвит хост, на главном нельзя.
+            // локальной сети так же недопустим, как и в LlmClient. Проверка,             // внутри фонового потока: она резолвит хост, на главном нельзя.
             String insecure = LlmClient.insecureUrl(url);
             if (insecure != null) {
                 post(cb, null, insecure);
@@ -53,7 +52,7 @@ public final class ModelCatalog {
                                 } catch (Throwable ignored) {
                                 }
                                 String h = LlmClient.hint(r.code());
-                                lastError = "HTTP " + r.code() + (h != null ? " — " + h : "")
+                                lastError = "HTTP " + r.code() + (h != null ? ", " + h : "")
                                         + (body.isEmpty() ? "" : "\n" + body.substring(0,
                                                 Math.min(300, body.length())));
                                 continue;
@@ -90,7 +89,7 @@ public final class ModelCatalog {
                         if (in == null) {
                             // fallback heuristic: только имена с гарантированным
                             // приёмом картинок. «claude» без версии ловил claude-2,
-                            // «любой gemini» — gemini-1.0, который картинок не берёт.
+                            // «любой gemini», gemini-1.0, который картинок не берёт.
                             String idl = f.id.toLowerCase(java.util.Locale.ROOT);
                             f.image = visionByName(idl);
                         }
@@ -122,7 +121,7 @@ public final class ModelCatalog {
         }).start();
     }
 
-    /** эвристика vision по имени модели — только семейства с гарантированным приёмом картинок */
+    /** эвристика vision по имени модели, только семейства с гарантированным приёмом картинок */
     private static boolean visionByName(String idl) {
         if (idl == null || idl.isEmpty()) return false;
         if (idl.contains("vision")) return true;
@@ -131,7 +130,7 @@ public final class ModelCatalog {
                 || idl.contains("claude-opus") || idl.contains("claude-sonnet")
                 || idl.contains("claude-haiku")) && !idl.contains("instant");
         if (claude) return true;
-        // gemini: с версии 1.5 и все 2.x; старый gemini-1.0/pro — нет
+        // gemini: с версии 1.5 и все 2.x; старый gemini-1.0/pro, нет
         if (idl.startsWith("gemini") || idl.contains("gemini-")) {
             java.util.regex.Matcher m = java.util.regex.Pattern
                     .compile("gemini[-_]?(\\d+)(?:[._](\\d+))?").matcher(idl);

@@ -73,7 +73,7 @@ public class NotificationReaderService extends NotificationListenerService {
             String text = ex.text();
             if (title == null && text == null) continue;
             sb.append(title != null ? title : "?")
-              .append(" — ").append(text != null ? text : "").append("\n");
+              .append(", ").append(text != null ? text : "").append("\n");
             if (++n >= 12) break;
         }
         return sb.length() > 0 ? sb.toString().trim() : "Активных уведомлений нет.";

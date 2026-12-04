@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Известные OpenAI-совместимые провайдеры. Нужны только для удобной подстановки
- * адреса — приложение не привязано ни к одному из них.
+ * адреса, приложение не привязано ни к одному из них.
  */
 public final class Providers {
 
@@ -45,7 +45,7 @@ public final class Providers {
         return null;
     }
 
-    /** угадываем провайдера по домену — даже если адрес введён вручную */
+    /** угадываем провайдера по домену, даже если адрес введён вручную */
     public static String detectName(String url) {
         P p = byUrl(url);
         if (p != null) return p.name;
@@ -75,7 +75,7 @@ public final class Providers {
         }
     }
 
-    /** «chttp://…», пробелы, лишний текст вокруг ссылки — приводим к нормальному виду */
+    /** «chttp://…», пробелы, лишний текст вокруг ссылки, приводим к нормальному виду */
     public static String sanitize(String u) {
         if (u == null) return "";
         String s = u.trim().replace(" ", "");
@@ -103,7 +103,7 @@ public final class Providers {
         if (u.isEmpty()) return out;
         out.add(u);
         if (!u.endsWith("/v1")) out.add(u + "/v1");
-        // если вставили полный адрес /chat/completions — отрежем хвост
+        // если вставили полный адрес /chat/completions, отрежем хвост
         if (u.endsWith("/chat/completions")) {
             String b = u.substring(0, u.length() - "/chat/completions".length());
             out.add(0, b);

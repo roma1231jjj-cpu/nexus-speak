@@ -34,7 +34,7 @@ public final class Log {
 
     /**
      * Отладочный журнал «непоняток» (сеть, БД, TTS, звонки): в release молчим,
-     * в debug дописываем в crash.log с пометкой [debug] — видно на экране
+     * в debug дописываем в crash.log с пометкой [debug], видно на экране
      * «Последний краш» и не мешает разбору настоящих сбоев.
      */
     public static void debug(Context c, String what, Throwable t) {

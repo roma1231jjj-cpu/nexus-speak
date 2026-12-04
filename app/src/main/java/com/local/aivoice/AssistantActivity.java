@@ -39,7 +39,7 @@ import java.util.Locale;
  */
 public class AssistantActivity extends AppCompatActivity {
 
-    /** true while the assistant is answering — used to mute announcements */
+    /** true while the assistant is answering, used to mute announcements */
     private static volatile boolean busyNow = false;
 
     public static boolean isBusy() { return busyNow; }
@@ -48,7 +48,7 @@ public class AssistantActivity extends AppCompatActivity {
     private LinearLayout transcriptBox;
     private Button micBtn;
 
-    private GlobeView globe;
+    private View globe;
     private View sheet;
 
     private SpeechRecognizer recognizer;
@@ -90,7 +90,6 @@ public class AssistantActivity extends AppCompatActivity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
         setContentView(R.layout.activity_assistant);
-        NxBlobs.apply(this);
         L.attach(this);
         Ui.applyAmoled(this);
 
@@ -138,7 +137,7 @@ public class AssistantActivity extends AppCompatActivity {
         fitSheet();
 
         if (!trustedLaunch(getIntent())) {
-            // чужое приложение открыло ассистента без токена — не выполняем его текст
+            // чужое приложение открыло ассистента без токена, не выполняем его текст
             finish();
             return;
         }
@@ -146,7 +145,7 @@ public class AssistantActivity extends AppCompatActivity {
         if (coldPre != null && !coldPre.trim().isEmpty()
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 == PackageManager.PERMISSION_GRANTED) {
-            // wake word already carried the request — answer it, no mic needed
+            // wake word already carried the request, answer it, no mic needed
             loopActive = true;
             pauseWakeService();
             setStatus(L.s("Думаю…"), true);
@@ -183,7 +182,7 @@ public class AssistantActivity extends AppCompatActivity {
     /**
      * Экран экспортирован для ASSIST/VOICE_COMMAND, поэтому запустить его может
      * любое приложение. Текст запроса и сам запуск принимаем только от системы
-     * (ASSIST, VOICE_COMMAND) или от себя — по секретному токену.
+     * (ASSIST, VOICE_COMMAND) или от себя, по секретному токену.
      */
     /** EXTRA_TEXT is accepted only from our own process with the secret token. */
     private String trustedPrequery(Intent intent) {
@@ -235,9 +234,9 @@ public class AssistantActivity extends AppCompatActivity {
             // присылает событие с задержкой и вешал «Говорю…» навсегда)
             if (!speaking || !busy) return;
             setStatus(L.s("Говорю…"), false);
-            globe.setPulseActive(false);
+            setDot(false);
         });
-        // если голоса в системе нет — честно говорим об этом, а не молчим
+        // если голоса в системе нет, честно говорим об этом, а не молчим
         main.postDelayed(() -> {
             String problem = tts.problem();
             if (problem == null) return;
@@ -245,11 +244,11 @@ public class AssistantActivity extends AppCompatActivity {
             if ("cloud".equals(problem)) {
                 // Cloud failure falls back to the system voice; saying "no
                 // voice at all" here was simply untrue.
-                hint.setText(L.s("Облачная озвучка не ответила — говорю системным голосом. Нажми, чтобы открыть настройки."));
+                hint.setText(L.s("Облачная озвучка не ответила, говорю системным голосом. Нажми, чтобы открыть настройки."));
             } else if ("no_ru".equals(problem)) {
-                hint.setText(L.s("В телефоне нет русского голоса. Нажми сюда — открою настройки синтеза речи"));
+                hint.setText(L.s("В телефоне нет русского голоса. Нажми сюда, открою настройки синтеза речи"));
             } else {
-                hint.setText(L.s("В телефоне нет озвучки. Нажми — предложу установить «Речевые службы Google»"));
+                hint.setText(L.s("В телефоне нет озвучки. Нажми, предложу установить «Речевые службы Google»"));
             }
             hint.setOnClickListener(v -> {
                 try {
@@ -306,7 +305,7 @@ public class AssistantActivity extends AppCompatActivity {
         });
     }
 
-    /** каждое сообщение — отдельным пузырём: мои справа, Нексус слева */
+    /** каждое сообщение, отдельным пузырём: мои справа, Нексус слева */
     /** панель снизу как у Алисы: компактная, но с прокруткой истории */
     private void fitSheet() {
         try {
@@ -326,7 +325,7 @@ public class AssistantActivity extends AppCompatActivity {
         }
     }
 
-    /** история растёт вверх, но не выше трети экрана — панель остаётся «чатиком» */
+    /** история растёт вверх, но не выше трети экрана, панель остаётся «чатиком» */
     private void growTranscript(ScrollView sc) {
         try {
             int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.34f);
@@ -409,6 +408,14 @@ public class AssistantActivity extends AppCompatActivity {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
+    /** Тихий индикатор состояния: точка 10dp, акцент когда слушает. */
+    private void setDot(boolean active) {
+        if (globe == null) return;
+        int color = Ui.color(this, active ? R.attr.nxPrimary : R.attr.nxTextTertiary);
+        android.graphics.drawable.Drawable bg = globe.getBackground();
+        if (bg != null) bg.mutate().setTint(color);
+    }
+
     private void startThinkingDots() {
         stopThinkingDots();
         thinkingPhase = 0;
@@ -431,8 +438,7 @@ public class AssistantActivity extends AppCompatActivity {
         runOnUiThread(() -> {
             boolean listening = loopActive && !paused;
             micBtn.setText(listening ? L.s("Пауза") : L.s("Слушать"));
-            globe.setPulseActive(listening);
-            globe.setSpinSpeed(listening ? 0.85f : 0.35f);
+            setDot(listening);
         });
     }
 
@@ -486,7 +492,7 @@ public class AssistantActivity extends AppCompatActivity {
         }
     }
 
-    /** Возвращаем прослушку: если сервис умер — поднимаем заново. */
+    /** Возвращаем прослушку: если сервис умер, поднимаем заново. */
     private void resumeWakeService() {
         if (!SettingsStore.wakeEnabled(this)) return;
         if (!WakeService.isRunningNow(this)) {
@@ -545,7 +551,7 @@ public class AssistantActivity extends AppCompatActivity {
         if (!loopActive || paused || busy || isFinishing() || isDestroyed()) return;
         if (starting) {
             // «старт» без ответа движка (нет службы распознавания, занятый микрофон)
-            // раньше запирал панель навсегда — теперь через 6 секунд пробуем снова
+            // раньше запирал панель навсегда, теперь через 6 секунд пробуем снова
             long waited = android.os.SystemClock.uptimeMillis() - startedListeningAt;
             if (waited < 6000) {
                 // Раньше здесь просто возвращались: если движок не присылал ни
@@ -563,7 +569,7 @@ public class AssistantActivity extends AppCompatActivity {
             main.postDelayed(() -> { if (loopActive && !paused) listenOnce(); }, wait);
             return;
         }
-        // служба могла успеть подняться между переходами — забираем микрофон у неё,
+        // служба могла успеть подняться между переходами, забираем микрофон у неё,
         // иначе получаем ERROR_RECOGNIZER_BUSY и «микрофон занят»
         if (WakeService.isRunningNow(this)) {
             releaseMicForAssistant();
@@ -574,7 +580,7 @@ public class AssistantActivity extends AppCompatActivity {
             starting = false;
             paused = true;
             setStatus(L.s("На телефоне нет распознавания речи"), true);
-            setHint(L.s("Установи «Речевые службы Google» — без них Нэксус не слышит"));
+            setHint(L.s("Установи «Речевые службы Google», без них Нэксус не слышит"));
             updateMicButton();
             return;
         }
@@ -600,7 +606,7 @@ public class AssistantActivity extends AppCompatActivity {
         intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
         intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
         intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-        // никаких EXTRA_SPEECH_INPUT_* — именно они заставляли распознаватель
+        // никаких EXTRA_SPEECH_INPUT_*, именно они заставляли распознаватель
         // обрывать сессию через полсекунды тишины и «не слышать» речь
         try {
             starting = true;
@@ -610,7 +616,7 @@ public class AssistantActivity extends AppCompatActivity {
             // в трубку/гарнитуру и распознаватель не слышит человека
             BeepMuter.ensureNormalMode(this);
             setStatus(L.s("Слушаю…"), true);
-            setHint(L.s("Говори — я слушаю. «Стоп» / «Пауза» — остановить"));
+            setHint(L.s("Говори, я слушаю. «Стоп» / «Пауза», остановить"));
             // «дзынь» старта: глушим только на пару секунд, иначе вместе с системным
             // потоком глохнет звонок (они в одной группе громкости)
             BeepMuter.muteFor(this, 2500);
@@ -639,7 +645,7 @@ public class AssistantActivity extends AppCompatActivity {
 
     private void emptyTurn() {
         emptyTurns++;
-        // после озвученного ответа не держим окно: одно пустое распознавание — и
+        // после озвученного ответа не держим окно: одно пустое распознавание, и
         // закрываемся, иначе панель висела ещё десяток секунд «просто так»
         if (afterAnswer && emptyTurns >= 2 && !busy) {
             setStatus(L.s("Готово"), true);
@@ -652,7 +658,7 @@ public class AssistantActivity extends AppCompatActivity {
         if (emptyTurns >= 3) {
             paused = true;
             stopRecognizer();
-            setStatus(L.s("Пауза — тишина"), true);
+            setStatus(L.s("Пауза, тишина"), true);
             setHint(L.s("Микрофон свободен. Нажми «Слушать», чтобы продолжить"));
             updateMicButton();
             return;
@@ -716,7 +722,7 @@ public class AssistantActivity extends AppCompatActivity {
                 long since = android.os.SystemClock.uptimeMillis() - startedListeningAt;
                 noSpeechRetries++;
                 if (noSpeechRetries <= 3) {
-                    // тишина — просто слушаем снова, без текста на экране
+                    // тишина, просто слушаем снова, без текста на экране
                     stopRecognizer();
                     setStatus(L.s("Слушаю…"), false);
                     main.postDelayed(() -> { if (loopActive && !paused) listenOnce(); },
@@ -730,7 +736,7 @@ public class AssistantActivity extends AppCompatActivity {
                 stopRecognizer();
                 busyRetries++;
                 if (busyRetries <= 4) {
-                    // микрофон ещё не отдан — ждём молча, без надписей про «освобождение»
+                    // микрофон ещё не отдан, ждём молча, без надписей про «освобождение»
                     if (busyRetries >= 3) setStatus(L.s("Слушаю…"), false);
                     main.postDelayed(() -> { if (loopActive && !paused) listenOnce(); },
                             500L * busyRetries);
@@ -740,7 +746,7 @@ public class AssistantActivity extends AppCompatActivity {
                 paused = true;
                 if (!SpeechRecognizer.isRecognitionAvailable(AssistantActivity.this)) {
                     setStatus(L.s("Распознавание речи недоступно"), true);
-                    setHint(L.s("Поставь «Речевые службы Google» — без них Нэксус не слышит"));
+                    setHint(L.s("Поставь «Речевые службы Google», без них Нэксус не слышит"));
                 } else {
                     setStatus(L.s("Микрофон занят другим приложением"), true);
                     setHint(L.s("Закрой приложение, которое слушает микрофон, затем нажми «Слушать»"));
@@ -750,7 +756,7 @@ public class AssistantActivity extends AppCompatActivity {
                 noSpeechRetries = 0;
                 stopRecognizer();
                 if (googleFailStreak >= 4) {
-                    // движок не отдаёт микрофон — не крутим перезапуски до бесконечности
+                    // движок не отдаёт микрофон, не крутим перезапуски до бесконечности
                     googleFailStreak = 0;
                     paused = true;
                     setStatus(L.t(AssistantActivity.this, "Микрофон недоступен (код %s)", error), true);
@@ -767,7 +773,7 @@ public class AssistantActivity extends AppCompatActivity {
             googleFailStreak = 0;
             noSpeechRetries = 0;
             lastSignalAt = android.os.SystemClock.uptimeMillis();
-            // сессия закончилась — движок уничтожаем, следующая фраза пойдёт
+            // сессия закончилась, движок уничтожаем, следующая фраза пойдёт
             // через свежий экземпляр, а не через «уставший»
             stopRecognizer();
             if (!loopActive || paused) return;
@@ -806,13 +812,13 @@ public class AssistantActivity extends AppCompatActivity {
 
     private void handleRecognized(String text) {
         String low = text.toLowerCase(new java.util.Locale("ru", "RU"));
-        // «нексус ...» пришло из wake-службы — убираем обращение
+        // «нексус ...» пришло из wake-службы, убираем обращение
         final String wake = "(?i)^(нэксус|нексус|нэкси|некси|нэкс|некс|nexus)[,.! ]*";
         low = low.replaceFirst(wake, "");
         text = text.replaceFirst(wake, "");
         if (text.trim().isEmpty()) { listenOnce(); return; }
 
-        // «объясни заново» — это просьба повторить ответ, а не стереть диалог.
+        // «объясни заново», это просьба повторить ответ, а не стереть диалог.
         // Поэтому команда сравнивается целиком, а не по подстроке.
         String cmd = low.replaceAll("[\\p{Punct}\\s]+", " ").trim();
         boolean clearChat = cmd.equals("заново") || cmd.equals("начни заново")
@@ -870,7 +876,7 @@ public class AssistantActivity extends AppCompatActivity {
         busyNow = true;
         setStatus(L.s("Думаю…"), true);
         setHint(null);
-        globe.setPulseActive(false);
+        setDot(false);
         startThinkingDots();
         updateMicButton();
 
@@ -890,7 +896,7 @@ public class AssistantActivity extends AppCompatActivity {
                 streamed.append(delta);
                 // начинаем говорить, как только набралась первая фраза
                 int cut = lastSentenceEnd(streamed, spokenUpTo[0]);
-                // первую фразу отдаём в озвучку сразу, следующие — куском покрупнее:
+                // первую фразу отдаём в озвучку сразу, следующие, куском покрупнее:
                 // на каждый кусок уходит отдельный запрос, и короткие фразы звучат
                 // с паузами «долгая озвучка»
                 if (spokeAnything[0] && cut - spokenUpTo[0] < 60) cut = 0;
@@ -1017,11 +1023,11 @@ public class AssistantActivity extends AppCompatActivity {
 
     private void newDialog() {
         // раньше здесь стиралась история текущего диалога, а в чате создавался
-        // новый — теперь оба режима начинают новый диалог одинаково
+        // новый, теперь оба режима начинают новый диалог одинаково
         SessionStore.newSession(this);
         if (tts != null) tts.stop();
         if (transcriptBox != null) transcriptBox.removeAllViews();
-        appendTranscript("— ", L.s("Новый диалог"));
+        appendTranscript("· ", L.s("Новый диалог"));
         setStatus(L.s("Новый диалог"), true);
     }
 
@@ -1052,7 +1058,7 @@ public class AssistantActivity extends AppCompatActivity {
             return;
         }
         // защита от двойного вызова: движок присылает onDone, страховочный
-        // таймер — ещё раз; второй вызов включал микрофон посреди нового ответа
+        // таймер, ещё раз; второй вызов включал микрофон посреди нового ответа
         if (afterAnswer) return;
         if (android.os.SystemClock.uptimeMillis() - answerStartedAt < 400) return;
         if (tts != null && tts.isSpeaking()) {
@@ -1066,12 +1072,12 @@ public class AssistantActivity extends AppCompatActivity {
         if (paused) {
             // ответ пришёл, когда микрофон уже не наш: раньше так и висело «Говорю…»
             if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-                // слушать всё равно нечем — не держим окно, закрываемся
+                // слушать всё равно нечем, не держим окно, закрываемся
                 setStatus(L.s("Готово"), true);
                 main.postDelayed(this::finishAssistant, 1200);
                 return;
             }
-            setStatus(L.s("Готово — нажми «Слушать»"), true);
+            setStatus(L.s("Готово, нажми «Слушать»"), true);
             setHint(L.s("Нажми «Слушать», чтобы продолжить"));
             updateMicButton();
             return;
@@ -1079,13 +1085,13 @@ public class AssistantActivity extends AppCompatActivity {
         afterAnswer = true;
         int window = SettingsStore.talkWindow(this);
         if (window <= 0) {
-            // «закрывать сразу» — как только ответ озвучен
+            // «закрывать сразу», как только ответ озвучен
             setStatus(L.s("Готово"), true);
             main.postDelayed(this::finishAssistant, 400);
             return;
         }
         main.postDelayed(() -> { if (loopActive && !paused && !busy) listenOnce(); }, 350);
-        // окно разговора: если за N секунд никто не заговорил — закрываемся
+        // окно разговора: если за N секунд никто не заговорил, закрываемся
         windowCloseAt = 0;
         main.removeCallbacks(windowCheck);
         main.postDelayed(windowCheck, Math.max(5, window) * 1000L);
@@ -1096,7 +1102,7 @@ public class AssistantActivity extends AppCompatActivity {
             if (!loopActive || busy) return;
             if (spokeSinceAnswer) {
                 spokeSinceAnswer = false;
-                // человек снова говорит — окно начинается заново
+                // человек снова говорит, окно начинается заново
                 main.removeCallbacks(windowCheck);
                 main.postDelayed(windowCheck,
                         Math.max(5, SettingsStore.talkWindow(AssistantActivity.this)) * 1000L);
@@ -1158,7 +1164,7 @@ public class AssistantActivity extends AppCompatActivity {
     @android.annotation.SuppressLint("MissingSuperCall")
     @Override
     public void onBackPressed() {
-        // жестовая навигация не доходит до onKeyDown — закрываемся тем же путём
+        // жестовая навигация не доходит до onKeyDown, закрываемся тем же путём
         finishAssistant();
     }
 
@@ -1167,7 +1173,7 @@ public class AssistantActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
-        // окно ушло в фон — освобождаем микрофон, но не закрываемся
+        // окно ушло в фон, освобождаем микрофон, но не закрываемся
         if (isFinishing()) return;
         pausedBySystem = !paused;
         paused = true;
@@ -1180,7 +1186,7 @@ public class AssistantActivity extends AppCompatActivity {
     protected void onStop() {
         super.onStop();
         // окно действительно скрылось: возвращаем микрофон wake-службе.
-        // В onPause этого делать нельзя — на Honor панель уходит в паузу
+        // В onPause этого делать нельзя, на Honor панель уходит в паузу
         // от системных диалогов, и служба отбирала микрофон у живой панели.
         main.removeCallbacks(startWhenFocused);
         main.removeCallbacks(resumeWakeLater);
@@ -1226,12 +1232,12 @@ public class AssistantActivity extends AppCompatActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus) {
-            // окно ушло с экрана — wake-слово должно снова работать сразу
+            // окно ушло с экрана, wake-слово должно снова работать сразу
             MicOwner.setPanelActive(false);
             return;
         }
         MicOwner.setPanelActive(true);
-        // окно действительно на экране — можно забирать микрофон у службы
+        // окно действительно на экране, можно забирать микрофон у службы
         main.removeCallbacks(resumeWakeLater);
         main.removeCallbacks(startWhenFocused);
         startWhenFocused.run();
@@ -1279,14 +1285,14 @@ public class AssistantActivity extends AppCompatActivity {
         }
     }
 
-    /** Отказ в доступе — не тупик: объясняем и даём кнопку в настройки приложения. */
+    /** Отказ в доступе, не тупик: объясняем и даём кнопку в настройки приложения. */
     private void showMicDenied() {
         paused = true;
         loopActive = false;
         updateMicButton();
         setStatus(L.s("Нужно разрешение на микрофон"), false);
         hint.setVisibility(View.VISIBLE);
-        hint.setText(L.s("Разреши микрофон в настройках приложения — иначе слушать не смогу"));
+        hint.setText(L.s("Разреши микрофон в настройках приложения, иначе слушать не смогу"));
         hint.setOnClickListener(v -> openAppSettings());
     }
 

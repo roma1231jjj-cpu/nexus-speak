@@ -101,7 +101,7 @@ public final class Announcer {
     }
 
     private static void speak(Item item) {
-        // объявления всегда идут «в обычном режиме» — иначе звук уходит в трубку
+        // объявления всегда идут «в обычном режиме», иначе звук уходит в трубку
         BeepMuter.ensureNormalMode(item.ctx);
         String sig = SettingsStore.ttsEngine(item.ctx) + "|" + SettingsStore.voiceVolume(item.ctx) + "|"
                 + SettingsStore.ttsRate(item.ctx) + "|" + SettingsStore.ttsPitch(item.ctx) + "|"

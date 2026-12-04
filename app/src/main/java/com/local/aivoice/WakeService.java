@@ -134,7 +134,7 @@ public class WakeService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String a = intent != null ? intent.getAction() : ACTION_START;
         if (ACTION_STOP.equals(a)) {
-            // явное «Выключить» из шторки/плитки — это решение пользователя,
+            // явное «Выключить» из шторки/плитки, это решение пользователя,
             // поэтому гасим и настройку, иначе прослушка поднимется сама
             runningFlag = false;
             setRunningPref(false);
@@ -218,7 +218,7 @@ public class WakeService extends Service {
             ch.setShowBadge(false);
             nm.createNotificationChannel(ch);
         } else if (!chName.contentEquals(existing.getName())) {
-            // имя канала создаётся один раз — иначе в шторке навсегда старый язык
+            // имя канала создаётся один раз, иначе в шторке навсегда старый язык
             existing.setName(chName);
             nm.createNotificationChannel(existing);
         }
@@ -251,7 +251,7 @@ public class WakeService extends Service {
     private int googleFailures = 0;
     private volatile long lastSignal = 0;
 
-    /** если распознаватель «завис» без событий — перезапускаем его */
+    /** если распознаватель «завис» без событий, перезапускаем его */
     private final Runnable stallWatch = new Runnable() {
         @Override public void run() {
             if (!running.get() || paused.get()) return;
@@ -262,14 +262,14 @@ public class WakeService extends Service {
                 main.postDelayed(WakeService.this::listen, 600);
                 return;
             }
-            // проверка пришла раньше срока — не теряем сторож, иначе он умирает
+            // проверка пришла раньше срока, не теряем сторож, иначе он умирает
             main.postDelayed(stallWatch, 8000);
         }
     };
 
     private void listen() {
         if (!running.get() || paused.get()) return;
-        // панель ассистента на экране — микрофон её, иначе оба распознавателя глушат друг друга
+        // панель ассистента на экране, микрофон её, иначе оба распознавателя глушат друг друга
         if (MicOwner.isPanelActive()) {
             main.postDelayed(this::listen, 700);
             return;
@@ -281,7 +281,7 @@ public class WakeService extends Service {
         }
         prepareRoute();
         if (isAsleep()) {
-            // watchdog: recognizers die in doze — periodically re-kick
+            // watchdog: recognizers die in doze, periodically re-kick
             main.removeCallbacks(watchdog);
             main.postDelayed(watchdog, 5000);
         }
@@ -291,8 +291,7 @@ public class WakeService extends Service {
     private final Runnable watchdog = this::listen;
 
     private void listenGoogle() {
-        // на некоторых прошивках распознавание речи вообще не установлено —
-        // не делаем вид, что слушаем: честно пишем ошибку в состояние
+        // на некоторых прошивках распознавание речи вообще не установлено,         // не делаем вид, что слушаем: честно пишем ошибку в состояние
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             SettingsStore.p(this).edit()
                     .putString("wakeErr", L.s("нет системного распознавания речи")).apply();
@@ -349,7 +348,7 @@ public class WakeService extends Service {
                 // честно сообщаем в интерфейс, что Google разваливается
                 if (googleFailures == 3) {
                     SettingsStore.p(WakeService.this).edit()
-                            .putString("wakeErr", L.s("распознавание сбоит — перезапускаю")).apply();
+                            .putString("wakeErr", L.s("распознавание сбоит, перезапускаю")).apply();
                 }
                 main.postDelayed(() -> { if (running.get() && !paused.get()) listen(); }, delay);
             }
@@ -370,7 +369,7 @@ public class WakeService extends Service {
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 60_000);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 60_000);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1_500);
-        // окно на «дзынь» старта; дольше нельзя — звонок в той же группе громкости
+        // окно на «дзынь» старта; дольше нельзя, звонок в той же группе громкости
         BeepMuter.muteFor(this, 2200, false);
         lastSignal = System.currentTimeMillis();
         main.removeCallbacks(stallWatch);
@@ -397,8 +396,7 @@ public class WakeService extends Service {
             // отправлять в модель полностью строчными.
             String rest = extractRest(text);
             // На частичном результате «нексус» может прийти отдельно от
-            // вопроса. Если открыть панель сейчас, хвост фразы потеряется —
-            // ждём финального результата, где будет весь текст.
+            // вопроса. Если открыть панель сейчас, хвост фразы потеряется,             // ждём финального результата, где будет весь текст.
             if (rest.isEmpty() && partial) continue;
             onWakeHeard(rest);
             return true;
@@ -461,8 +459,7 @@ public class WakeService extends Service {
         if (overlay) {
             try { startActivity(i); return; } catch (Throwable ignored) { }
         }
-        // без «Поверх других приложений» система молча блокирует запуск активности —
-        // дублируем полноэкранным уведомлением, оно пробивает фон
+        // без «Поверх других приложений» система молча блокирует запуск активности,         // дублируем полноэкранным уведомлением, оно пробивает фон
         showFullScreenWake(i);
         try { startActivity(i); } catch (Throwable ignored) { }
     }
@@ -525,7 +522,7 @@ public class WakeService extends Service {
             Notification n = new Notification.Builder(this, chId)
                     .setSmallIcon(android.R.drawable.ic_btn_speak_now)
                     .setContentTitle(L.s("Нэксус слушает"))
-                    .setContentText(L.s("Открываю панель — нажми, если не открылась"))
+                    .setContentText(L.s("Открываю панель, нажми, если не открылась"))
                     .setContentIntent(pi)
                     .setFullScreenIntent(pi, true)
                     .setAutoCancel(true)

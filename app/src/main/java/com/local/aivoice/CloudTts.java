@@ -23,7 +23,7 @@ import okhttp3.Response;
  *
  * Поддерживаются три сервиса:
  *  - OpenAI (и любой совместимый шлюз): /audio/speech, модель gpt-4o-mini-tts
- *  - ElevenLabs: eleven_multilingual_v2 — лучший русский, дороже
+ *  - ElevenLabs: eleven_multilingual_v2, лучший русский, дороже
  *  - Яндекс SpeechKit: голоса filipp / ermil / jane / alena и т.д.
  *
  * Запросы идут в фоновом потоке, фразы играются по очереди, поэтому стриминг
@@ -43,7 +43,7 @@ public class CloudTts {
     /** Бесплатно и без ключа: голос Google-переводчика (женский, очень живой). */
     public static final String FREE = "free";
 
-    /** сколько раз подряд облако не ответило; после двух — не тратим время на него */
+    /** сколько раз подряд облако не ответило; после двух, не тратим время на него */
     private static volatile int cloudFails = 0;
     private static volatile long cloudBlockedUntil = 0;
 
@@ -56,13 +56,13 @@ public class CloudTts {
 
     static void blockEdge() {
         // из России сервер Edge отдаёт 403 постоянно, а каждая попытка
-        // стоит до 12 секунд ожидания — поэтому помним сутки, не 10 минут
+        // стоит до 12 секунд ожидания, поэтому помним сутки, не 10 минут
         edgeBlockedUntil = System.currentTimeMillis() + 24 * 60 * 60_000L;
     }
 
     /**
      * Блокируем только на настоящий отказ сервера (401/403/404).
-     * Таймаут и офлайн — не повод запрещать движок на сутки.
+     * Таймаут и офлайн, не повод запрещать движок на сутки.
      */
     private static void blockEdgeIfRefused(Throwable t) {
         if (TtsProbe.edgeRefusal(t)) blockEdge();
@@ -124,9 +124,9 @@ public class CloudTts {
 
     public static String provider(Context c) {
         android.content.SharedPreferences p = SettingsStore.p(c);
-        // По умолчанию — бесплатный голос Google-переводчика: Edge из России
+        // По умолчанию, бесплатный голос Google-переводчика: Edge из России
         // стабильно отвечает 403, и первый же ответ молчал бы. Настройку не
-        // трогали — берём самый предсказуемый живой голос.
+        // трогали, берём самый предсказуемый живой голос.
         if (!p.contains("ttsCloud")) return FREE;
         return p.getString("ttsCloud", "");
     }
@@ -134,7 +134,7 @@ public class CloudTts {
     public static boolean active(Context c) {
         String p = provider(c);
         if (p.isEmpty()) return false;
-        // сервис уже дважды подряд молчал — сразу системный голос, без ожидания
+        // сервис уже дважды подряд молчал, сразу системный голос, без ожидания
         if (blocked()) return false;
         if (EDGE.equals(p) || FREE.equals(p)) return true;   // ключ не нужен
         return !SecretStore.get(c, "ttsCloudKey").trim().isEmpty();
@@ -250,8 +250,7 @@ public class CloudTts {
         float speed = Math.max(0.6f, Math.min(1.4f, rate / 100f));
 
         if (EDGE.equals(provider)) {
-            // Edge отдаёт самый живой голос, но сервер иногда отвечает 403 —
-            // тогда молча берём бесплатный Google-голос, а не робота из системы
+            // Edge отдаёт самый живой голос, но сервер иногда отвечает 403,             // тогда молча берём бесплатный Google-голос, а не робота из системы
             String tag = TtsSpeaker.languageTag(text);
             boolean voiceChosen = !SettingsStore.p(ctx)
                     .getString("ttsCloudVoice", "").trim().isEmpty();
@@ -266,13 +265,13 @@ public class CloudTts {
                 }
             }
             // v1.9.3: если человек выбрал конкретный голос, подменять его
-            // «женщиной из переводчика» нельзя — иначе выбор голоса виден только в настройках.
+            // «женщиной из переводчика» нельзя, иначе выбор голоса виден только в настройках.
             // Пусть тогда скажет выбранный голос движка телефона.
             if (!voiceChosen) {
                 byte[] google2 = googleFree(text);
                 if (google2 != null && google2.length >= 500) return google2;
             }
-            throw new Exception(L.s("Edge временно недоступен — выбери другой движок озвучки"));
+            throw new Exception(L.s("Edge временно недоступен, выбери другой движок озвучки"));
         }
 
         if (FREE.equals(provider)) {
@@ -337,7 +336,7 @@ public class CloudTts {
         body.put("response_format", "mp3");
         body.put("speed", speed);
         if (model.startsWith("gpt-4o")) {
-            // язык подсказки — язык самого текста, а не интерфейса
+            // язык подсказки, язык самого текста, а не интерфейса
             body.put("instructions", TtsSpeaker.isEnglishText(text)
                     ? "Speak English warmly and naturally, no theatrics, at a calm pace."
                     : "Говори по-русски тепло, живо и естественно, "
@@ -351,7 +350,7 @@ public class CloudTts {
         return bytes(req);
     }
 
-    /** перед любым запросом: http:// вне локальной сети — отказ с понятным текстом */
+    /** перед любым запросом: http:// вне локальной сети, отказ с понятным текстом */
     private static void checkUrl(String url) throws Exception {
         String bad = LlmClient.insecureUrl(url);
         if (bad != null) throw new Exception(bad);
