@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/license-MIT-8B5CF6)](LICENSE)
 [![Language](https://img.shields.io/badge/UI-RU%20%2F%20EN-2563EB)](#languages)
 
-A voice assistant for Android that talks to **your own** AI provider. Wake word, on-screen chat, phone control, screen reading, notification reading, three themes, Russian and English UI. No built-in key, no bundled provider — the app is code only.
+A voice assistant for Android that talks to **your own** AI provider. Say the wake word «Нэксус» and talk: it answers out loud, keeps the conversation and controls the phone. Wake word, on-screen chat, phone control, screen reading, notification reading, dark and light themes, Russian and English UI. No built-in key, no bundled provider — the app is code only.
 
 > Part of the **Nexus × АутSquad** family (АутSquad is us — the owner and the AI that builds these apps).
 
@@ -59,7 +59,7 @@ The app talks to the LLM provider you chose and to the TTS engine selected in Se
 ```json
 {
   "versionCode": 64,
-  "versionName": "1.10.11",
+  "versionName": "1.10.12",
   "apkUrl": "https://…/Nexus.apk",
   "sha256": "64 hex characters — SHA-256 of the APK",
   "notes": "what's new"
@@ -204,6 +204,11 @@ The release build uses only your own key and stops with an error without one; it
 - Edge neural voices respond 403 from Russia; the app remembers that for a day and uses the phone engine instead of wasting 12 seconds per phrase.
 
 ## What's new
+
+**1.10.12 — design system v2**
+- The UI moved to Nexus v2: background blobs, floating orbs, the spinning globe and the splash animation are gone; glass panels replaced with flat cards and hairline borders.
+- Two themes now — **Dark** (near-black #0B0C0E, amber accent #E8A33D) and **Light** (warm off-white #F6F4EF, accent #9A650D). The old Midnight/Frost/Graphite palettes migrate automatically.
+- 4–12 px radii, a chat loading skeleton, an honest empty state, pressed states; em dashes and emoji removed from UI strings. Functionality unchanged.
 
 **1.10.11 — network and string-template re-audit**
 - The app no longer talks plain `http` to the outside: one shared check (`Net.isPlainHttpAllowed`) guards the LLM client, cloud TTS and web page reading (`open_url`) — cleartext is allowed only for loopback and private IPv4 (10.x, 172.16–31.x, 192.168.x); the internet and redirects are `https`-only, re-validated on every hop (closes the prompt-injection channel through `open_url`). LAN servers (LM Studio / Ollama on the home network) keep working.
