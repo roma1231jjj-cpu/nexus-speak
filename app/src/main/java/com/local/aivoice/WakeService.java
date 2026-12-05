@@ -230,7 +230,7 @@ public class WakeService extends Service {
         android.app.PendingIntent openPi = android.app.PendingIntent.getActivity(this, 13, open,
                 android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, NOTIF_CH)
-                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(L.s("Нэксус слушает"))
                 .setContentText(L.s("Скажи «Нэксус …» · нажми, чтобы выключить"))
                 .setContentIntent(stopPi)
@@ -520,7 +520,7 @@ public class WakeService extends Service {
                     android.app.PendingIntent.FLAG_IMMUTABLE
                             | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
             Notification n = new Notification.Builder(this, chId)
-                    .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                    .setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(L.s("Нэксус слушает"))
                     .setContentText(L.s("Открываю панель, нажми, если не открылась"))
                     .setContentIntent(pi)

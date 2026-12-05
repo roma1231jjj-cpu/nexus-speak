@@ -477,7 +477,7 @@ public final class UpdateChecker {
         android.app.PendingIntent pi = android.app.PendingIntent.getActivity(c, 9, open,
                 android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, "update")
-                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(L.s("Обновление Нексуса готово"))
                 .setContentText(L.s("Нажми, чтобы установить"))
                 .setContentIntent(pi)

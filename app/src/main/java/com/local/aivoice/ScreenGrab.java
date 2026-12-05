@@ -267,7 +267,7 @@ public final class ScreenGrab {
                         "assistant", L.s("Нексус"), android.app.NotificationManager.IMPORTANCE_LOW));
             }
             return new android.app.Notification.Builder(this, "assistant")
-                    .setSmallIcon(android.R.drawable.ic_menu_camera)
+                    .setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(L.s("Нексус может снимать экран"))
                     .build();
         }

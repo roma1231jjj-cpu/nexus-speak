@@ -205,6 +205,9 @@ The release build uses only your own key and stops with an error without one; it
 
 ## What's new
 
+**1.10.14 — new logo**
+- The v2-speak-3 logo is in: two speech bubbles with amber voice bars. The adaptive app icon is refreshed together with legacy icons in every density (mdpi–xxxhdpi), so the launcher shows the new mark — no stale cache.
+- Added a monochrome themed icon (Android 13+), the logo in notifications and the quick settings tile, and a header mark on the main screen that follows the active theme colors.
 **1.10.13 — local servers by hostname**
 - Fixed the main audit bug: `http://lmstudio.local:1234/v1` and `http://mybox.lan:11434` no longer get rejected in chat. The pre-send address check no longer resolves DNS on the main thread: localhost and private IPs are instant, hostnames resolve in the background with a cache.
 - Fixed the rejection copy (“сети , для интернета” stray space/comma); added the 16 missing English strings plus 5 on the settings screen; emoji/symbols replaced with icons/text markers; remaining glass (GlassCard) removed, PulseView deleted; CoreTest now covers Net (IP ranges, hostnames, rejection text).
