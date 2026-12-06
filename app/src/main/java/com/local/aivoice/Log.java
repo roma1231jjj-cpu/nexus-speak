@@ -5,16 +5,48 @@ import android.content.Context;
 import java.io.File;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
-/** Складывает не-фатальные ошибки в тот же crash.log, что и фатальные. */
+/** crash.log — только настоящие сбои; app.log — рабочий журнал нефатальных ошибок. */
 public final class Log {
     public static void crash(Context c, Throwable t) {
+        write(new File(c.getFilesDir(), "crash.log"), "[non-fatal] ", sw(t), true);
+    }
+
+    /**
+     * Нефатальные ошибки в рабочий журнал, работает и в release. В crash.log
+     * не попадает: экран «Последний краш» показывает только настоящие сбои.
+     */
+    public static void debug(Context c, String what, Throwable t) {
+        if (c == null) return;
+        String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+                .format(new Date());
+        write(new File(c.getFilesDir(), "app.log"),
+                "[" + stamp + "] " + what + ": ", sw(t), true);
+    }
+
+    private static String sw(Throwable t) {
+        StringWriter sw = new StringWriter();
+        if (t != null) t.printStackTrace(new PrintWriter(sw));
+        return sw.toString();
+    }
+
+    private static void write(File f, String prefix, String body, boolean blankLine) {
         try {
-            StringWriter sw = new StringWriter();
-            t.printStackTrace(new PrintWriter(sw));
-            File f = new File(c.getFilesDir(), "crash.log");
-            // Держим журнал в разумных рамках, но не стираем его целиком:
-            // последние строки перед новым сбоем как раз и нужны для разбора.
+            rotate(f);
+            PrintWriter pw = new PrintWriter(new java.io.FileOutputStream(f, true));
+            pw.append(prefix).append(body).append(blankLine ? "\n" : "");
+            pw.close();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Держим журнал в разумных рамках, но не стираем его целиком:
+     *  последние строки перед новым сбоем как раз и нужны для разбора. */
+    private static void rotate(File f) {
+        try {
             if (f.exists() && f.length() > 200_000) {
                 byte[] tail = new byte[100_000];
                 try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "r")) {
@@ -25,28 +57,6 @@ public final class Log {
                     cut.write(tail);
                 }
             }
-            PrintWriter pw = new PrintWriter(new java.io.FileOutputStream(f, true));
-            pw.append("[non-fatal] ").append(sw.toString()).append("\n\n");
-            pw.close();
-        } catch (Throwable ignored) {
-        }
-    }
-
-    /**
-     * Отладочный журнал «непоняток» (сеть, БД, TTS, звонки): в release молчим,
-     * в debug дописываем в crash.log с пометкой [debug], видно на экране
-     * «Последний краш» и не мешает разбору настоящих сбоев.
-     */
-    public static void debug(Context c, String what, Throwable t) {
-        if (!BuildConfig.DEBUG || c == null) return;
-        try {
-            StringWriter sw = new StringWriter();
-            if (t != null) t.printStackTrace(new PrintWriter(sw));
-            PrintWriter pw = new PrintWriter(
-                    new java.io.FileOutputStream(new File(c.getFilesDir(), "crash.log"), true));
-            pw.append("[debug] ").append(what).append(": ")
-                    .append(sw.toString()).append("\n");
-            pw.close();
         } catch (Throwable ignored) {
         }
     }

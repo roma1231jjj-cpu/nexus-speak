@@ -106,7 +106,7 @@ public final class UpdateChecker {
         }
         new Thread(() -> {
             try {
-                OkHttpClient http = new OkHttpClient.Builder()
+                OkHttpClient http = LlmClient.http().newBuilder()
                         .connectTimeout(15, TimeUnit.SECONDS)
                         .readTimeout(30, TimeUnit.SECONDS).build();
                 String feed = SettingsStore.updateUrl(c);
@@ -201,7 +201,7 @@ public final class UpdateChecker {
             File out = new File(c.getFilesDir(), "update.apk");
             File tmp = new File(c.getFilesDir(), "update.tmp");
             try {
-                OkHttpClient http = new OkHttpClient.Builder()
+                OkHttpClient http = LlmClient.http().newBuilder()
                         .connectTimeout(30, TimeUnit.SECONDS)
                         .readTimeout(120, TimeUnit.SECONDS).build();
                 Request req = new Request.Builder().url(apkUrl).build();
@@ -311,7 +311,7 @@ public final class UpdateChecker {
             }
             doInstall(c, apk);
         } catch (Throwable t) {
-            Log.crash(c, t);
+            Log.debug(c, "обновление: не открылся установщик", t);
             Toast.makeText(c, L.s("Не смог открыть установщик: %s", t.getClass().getSimpleName()),
                     Toast.LENGTH_LONG).show();
         }
@@ -424,7 +424,7 @@ public final class UpdateChecker {
                             | Intent.FLAG_ACTIVITY_NEW_TASK);
             c.startActivity(i);
         } catch (Throwable t) {
-            Log.crash(c, t);
+            Log.debug(c, "обновление: не показали установку, уведомление-фолбэк", t);
             notifyFallback(c, apk);
         }
     }
@@ -454,7 +454,7 @@ public final class UpdateChecker {
             session.close();
             return true;
         } catch (Throwable t) {
-            Log.crash(c, t);
+            Log.debug(c, "обновление: сессионная установка не прошла", t);
             return false;
         }
     }
