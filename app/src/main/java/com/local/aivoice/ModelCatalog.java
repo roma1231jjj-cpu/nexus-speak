@@ -35,7 +35,7 @@ public final class ModelCatalog {
             }
             List<Info> out = new ArrayList<>();
             try {
-                OkHttpClient http = new OkHttpClient.Builder()
+                OkHttpClient http = LlmClient.http().newBuilder()
                         .connectTimeout(15, TimeUnit.SECONDS)
                         .readTimeout(30, TimeUnit.SECONDS).build();
                 JSONObject root = null;
