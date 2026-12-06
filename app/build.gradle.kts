@@ -96,8 +96,9 @@ if (!hasReleaseKey) {
     gradle.taskGraph.whenReady {
         val wantsRelease = allTasks.any { t ->
             val n = t.name
-            n.contains("Release") && (n.startsWith("assemble") || n.startsWith("bundle")
-                    || n.startsWith("package"))
+            (n.contains("Release") && (n.startsWith("assemble") || n.startsWith("bundle")
+                    || n.startsWith("package") || n.startsWith("install") || n.startsWith("publish")))
+                    || n == "assemble"
         }
         if (wantsRelease) {
             throw GradleException(
