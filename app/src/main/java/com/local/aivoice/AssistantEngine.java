@@ -141,6 +141,7 @@ public final class AssistantEngine {
         String bad = LlmClient.notConfigured(SettingsStore.url(ctx), SettingsStore.key(ctx), primary);
         if (bad != null) { cb.onDone(null, bad); return; }
         LlmClient.checkUrl(SettingsStore.url(ctx), insecure -> {
+            if (token.isCancelled()) return;
             if (insecure != null) { cb.onDone(null, insecure); return; }
             runStepStream(ctx, msgs, depth, userText, prevTool, tainted, cb, token,
                     primary, fallback, sys);
