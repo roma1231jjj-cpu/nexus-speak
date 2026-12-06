@@ -362,6 +362,7 @@ public class SettingsActivity extends AppCompatActivity {
                 if (!v.equals(SettingsStore.url(SettingsActivity.this))) {
                     SettingsStore.p(SettingsActivity.this).edit().putString("url", v).apply();
                 }
+                scheduleUrlCheck();
             }
         });
         templateSel.setOnClickListener(v -> showPromptPicker());
@@ -369,6 +370,30 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private interface ValueCb { void on(String value); }
+
+    private final android.os.Handler urlCheckHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable urlCheckPending;
+
+    /** Проверка адреса сразу при вводе, а не при первом сообщении. */
+    private void scheduleUrlCheck() {
+        if (urlCheckPending != null) urlCheckHandler.removeCallbacks(urlCheckPending);
+        String v = urlEt.getText().toString().trim();
+        if (v.isEmpty()) {
+            urlEt.setError(null);
+            return;
+        }
+        urlCheckPending = () -> checkUrlNow(v);
+        urlCheckHandler.postDelayed(urlCheckPending, 800);
+    }
+
+    private void checkUrlNow(String v) {
+        if (v.isEmpty()) {
+            urlEt.setError(null);
+            return;
+        }
+        LlmClient.checkUrl(v, bad -> urlEt.setError(bad == null ? null : bad));
+    }
 
     private void pickModel(boolean visionOnly, boolean allowEmpty, ValueCb cb) {
         String rec = visionOnly ? SettingsStore.DEFAULT_VISION_MODEL : SettingsStore.DEFAULT_MODEL;
@@ -988,6 +1013,7 @@ public class SettingsActivity extends AppCompatActivity {
                         return;
                     }
                     applyProvider(url);
+                    checkUrlNow(url);
                 })
                 .setNegativeButton(L.s("Отмена"), null)
                 .show();
