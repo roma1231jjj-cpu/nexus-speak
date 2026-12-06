@@ -4,6 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.List;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
@@ -50,22 +51,23 @@ public class LlmClient {
         }
     }
 
-    private static final java.util.concurrent.atomic.AtomicReference<Usage> LAST_USAGE =
-            new java.util.concurrent.atomic.AtomicReference<>(null);
-
-    /** Atomically takes the usage of the last call, so two parallel calls cannot mix it. */
-    public static Usage takeUsage() {
-        return LAST_USAGE.getAndSet(null);
-    }
-
-    private static void publishUsage(Usage usage) {
-        LAST_USAGE.set(usage);
-    }
-
     private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .build();
+
+    /** Общий клиент с общим пулом соединений: производные клики через newBuilder() пул не плодят. */
+    public static OkHttpClient http() {
+        return CLIENT;
+    }
+
+    /** Один пул потоков на все LLM-запросы вместо потока на каждый вызов. */
+    private static final java.util.concurrent.ExecutorService POOL =
+            Executors.newCachedThreadPool(r -> {
+                Thread t = new Thread(r, "nexus-http");
+                t.setDaemon(true);
+                return t;
+            });
 
     public interface Callback {
         void onResult(String text, String error);
@@ -152,7 +154,7 @@ public class LlmClient {
         // https защищает канал до любого хоста; дальше проверяем только http.
         if (scheme.equalsIgnoreCase("https")) return null;
         // единая политика: http, только loopback и частные IPv4, хост резолвится
-        if (!Net.isPlainHttpAllowed(host)) return Net.plainHttpRejection();
+        if (!Net.isPlainHttpAllowed(host)) return Net.plainHttpRejection(host);
         return null;
     }
 
@@ -163,22 +165,34 @@ public class LlmClient {
 
     /**
      * Проверка адреса перед отправкой ключа. Имя хоста резолвится на
-     * фоновом потоке (DNS на главном запрещён Android), литералы IP и
-     * localhost проверяются сразу. Колбэк может прийти с любого потока.
+     * фоновом потоке (DNS на главном запрещён Android), литералы IP,
+     * localhost и https проверяются сразу, без DNS-потока. Результат
+     * всегда приходит на главном потоке: колбэк меняет UI.
      */
     public static void checkUrl(String url, UrlCheck cb) {
-        String host;
+        String raw = url == null ? "" : url.trim();
+        UrlCheck main = err -> new android.os.Handler(android.os.Looper.getMainLooper())
+                .post(() -> cb.onResult(err));
+        String scheme = null;
+        String host = null;
         try {
-            java.net.URI uri = new java.net.URI(url == null ? "" : url.trim());
+            java.net.URI uri = new java.net.URI(raw);
+            scheme = uri.getScheme();
             host = uri.getHost();
         } catch (Exception e) {
-            host = null;
+            // insecureUrl ещё раз объяснит, что с адресом не так
         }
-        if (host == null || !Net.needsDns(host)) {
-            cb.onResult(insecureUrl(url));
+        if (scheme != null && scheme.equalsIgnoreCase("https")) {
+            // https защищает канал до любого хоста, DNS для политики не нужен:
+            // один медленный резолв не должен задерживать остальные проверки
+            main.onResult(insecureUrl(raw));
             return;
         }
-        Net.onDnsThread(() -> cb.onResult(insecureUrl(url)));
+        if (host == null || !Net.needsDns(host)) {
+            main.onResult(insecureUrl(raw));
+            return;
+        }
+        Net.onDnsThread(() -> main.onResult(insecureUrl(raw)));
     }
 
     private static int safeSize(List<String[]> messages) {
@@ -257,7 +271,7 @@ public class LlmClient {
         final String fUrl = url == null ? "" : url.trim();
         final String fKey = key == null ? "" : key.trim();
         final String fModel = model == null ? "" : model.trim();
-        new Thread(() -> {
+        POOL.execute(() -> {
             try {
                 if (token != null && token.isCancelled()) return;
                 String bad = insecureUrl(fUrl);
@@ -326,7 +340,6 @@ public class LlmClient {
                         if (u != null) {
                             Usage usage = new Usage(fModel, u.optInt("prompt_tokens", -1),
                                     u.optInt("completion_tokens", -1));
-                            publishUsage(usage);
                             cb.onUsage(usage);
                         }
                     } catch (Exception ignored) {
@@ -336,7 +349,7 @@ public class LlmClient {
             } catch (Exception e) {
                 post(cb, null, friendly(String.valueOf(e)) != null ? friendly(String.valueOf(e)) : abbrev(String.valueOf(e)));
             }
-        }).start();
+        });
     }
 
     /**
@@ -387,7 +400,7 @@ public class LlmClient {
         final String fUrl = url == null ? "" : url.trim();
         final String fKey = key == null ? "" : key.trim();
         final String fModel = model == null ? "" : model.trim();
-        new Thread(() -> {
+        POOL.execute(() -> {
             StringBuilder full = new StringBuilder();
             try {
                 if (token != null && token.isCancelled()) return;
@@ -462,7 +475,6 @@ public class LlmClient {
                             if (u != null) {
                                 Usage usage = new Usage(fModel, u.optInt("prompt_tokens", -1),
                                         u.optInt("completion_tokens", -1));
-                                publishUsage(usage);
                                 cb.onUsage(usage);
                             }
                             JSONArray ch = o.optJSONArray("choices");
@@ -510,7 +522,7 @@ public class LlmClient {
                         ? LlmClient.friendly(String.valueOf(e))
                         : abbrev(String.valueOf(e)));
             }
-        }).start();
+        });
     }
 
     /** Только эти ответы означают «провайдер не понимает stream», а не отказ доступа. */

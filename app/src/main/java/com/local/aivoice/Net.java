@@ -19,14 +19,20 @@ public final class Net {
 
     private Net() {}
 
+    /** Итог резолва имени хоста: приватный, публичный или «имя не нашлось». */
+    public enum DnsState { PRIVATE, PUBLIC, FAIL }
+
     private static final long CACHE_TTL_NANOS = 120_000L * 1_000_000L;
 
+    /** Отказ DNS живёт в кэше секунды, а не минуты: сеть вернулась — резолвим заново. */
+    private static final long FAIL_TTL_NANOS = 10_000L * 1_000_000L;
+
     private static final class Resolved {
-        final boolean allowed;
+        final DnsState state;
         final long at;
 
-        Resolved(boolean allowed, long at) {
-            this.allowed = allowed;
+        Resolved(DnsState state, long at) {
+            this.state = state;
             this.at = at;
         }
     }
@@ -84,10 +90,15 @@ public final class Net {
      * {@code LlmClient.checkUrl} на фоновом потоке.
      */
     public static boolean isPlainHttpAllowed(String host) {
-        if (host == null) return false;
+        return classify(host) == DnsState.PRIVATE;
+    }
+
+    /** Классификация хоста с учётом кэша и запрета DNS на главном потоке. */
+    public static DnsState classify(String host) {
+        if (host == null) return DnsState.FAIL;
         String h = host.trim().toLowerCase(Locale.ROOT);
-        if (h.isEmpty()) return false;
-        if (h.equals("localhost") || h.endsWith(".localhost")) return true;
+        if (h.isEmpty()) return DnsState.FAIL;
+        if (h.equals("localhost") || h.endsWith(".localhost")) return DnsState.PRIVATE;
         // литеральный IPv4, без DNS
         String[] p = h.split("\\.");
         if (p.length == 4) {
@@ -96,51 +107,89 @@ public final class Net {
                 int b = Integer.parseInt(p[1]);
                 Integer.parseInt(p[2]);
                 Integer.parseInt(p[3]);
-                return a == 10 || a == 127
+                boolean priv = a == 10 || a == 127
                         || (a == 192 && b == 168)
                         || (a == 172 && b >= 16 && b <= 31);
+                return priv ? DnsState.PRIVATE : DnsState.PUBLIC;
             } catch (NumberFormatException ignored) {
             }
         }
         if (h.contains(":")) {
             // IPv6-литерал: разрешаем только loopback (::1)
             try {
-                return InetAddress.getByName(h).isLoopbackAddress();
+                return InetAddress.getByName(h).isLoopbackAddress()
+                        ? DnsState.PRIVATE : DnsState.PUBLIC;
             } catch (Throwable ignored) {
-                return false;
+                return DnsState.FAIL;
             }
         }
         // имя хоста: из кэша, без DNS на главном потоке
         Resolved r = RESOLVE_CACHE.get(h);
-        boolean fresh = r != null && System.nanoTime() - r.at < CACHE_TTL_NANOS;
         if (Looper.myLooper() != null && Looper.myLooper() == Looper.getMainLooper()) {
-            if (r != null && (fresh || !r.allowed)) return r.allowed;
+            // как и раньше: на главном верим только свежему кэшу,
+            // просроченный резолв запускаем заново и пока отказываем
+            if (r != null && fresh(r)) {
+                onDnsThread(() -> refresh(h));
+                return r.state;
+            }
             onDnsThread(() -> resolveNow(h));
-            return false;
+            return DnsState.FAIL;
         }
-        if (fresh) return r.allowed;
+        if (r != null && fresh(r)) return r.state;
         return resolveNow(h);
     }
 
-    private static boolean resolveNow(String h) {
-        boolean ok = false;
+    private static boolean fresh(Resolved r) {
+        return System.nanoTime() - r.at < ttlFor(r.state);
+    }
+
+    private static long ttlFor(DnsState state) {
+        return state == DnsState.FAIL ? FAIL_TTL_NANOS : CACHE_TTL_NANOS;
+    }
+
+    /** Свежий резолв в кэш, без изменения смысла: вернуть прошлое состояние. */
+    private static void refresh(String h) {
+        resolveNow(h);
+    }
+
+    private static DnsState resolveNow(String h) {
+        DnsState st = DnsState.FAIL;
         try {
             for (InetAddress a : InetAddress.getAllByName(h)) {
                 if (a.isLoopbackAddress() || a.isSiteLocalAddress()) {
-                    ok = true;
+                    st = DnsState.PRIVATE;
                     break;
                 }
+                st = DnsState.PUBLIC;
             }
         } catch (Throwable ignored) {
-            ok = false;
+            st = DnsState.FAIL;
         }
-        RESOLVE_CACHE.put(h, new Resolved(ok, System.nanoTime()));
-        return ok;
+        RESOLVE_CACHE.put(h, new Resolved(st, System.nanoTime()));
+        return st;
+    }
+
+    /** Задаёт состояние резолва напрямую (тесты). */
+    static void putResolveState(String host, DnsState state) {
+        RESOLVE_CACHE.put(host.trim().toLowerCase(Locale.ROOT),
+                new Resolved(state, System.nanoTime()));
     }
 
     /** Человекочитаемый отказ для http:// мимо локальной сети. */
     public static String plainHttpRejection() {
         return L.s("Открытый трафик (http://) разрешён только адресам локальной сети, "
                 + "для интернета нужен https://");
+    }
+
+    /** Отказ с диагнозом: «имя не резолвится» отличается от «не локальная сеть». */
+    public static String plainHttpRejection(String host) {
+        if (host != null && needsDns(host)) {
+            String h = host.trim().toLowerCase(Locale.ROOT);
+            Resolved r = RESOLVE_CACHE.get(h);
+            if (r != null && r.state == DnsState.FAIL && System.nanoTime() - r.at < FAIL_TTL_NANOS) {
+                return L.s("Не нашёл сервер «%s»: имя не резолвится. Проверь сеть и адрес в настройках.", h);
+            }
+        }
+        return plainHttpRejection();
     }
 }
