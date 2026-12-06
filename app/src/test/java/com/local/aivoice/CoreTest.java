@@ -14,6 +14,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 /** Unit checks for wake matching, URL guards and language selection. */
@@ -122,26 +123,94 @@ public class CoreTest {
     public void checkUrlResolvesHostnameOffMainThread() throws Exception {
         Context c = RuntimeEnvironment.getApplication();
         L.setLang(c, "ru");
-        // https — без DNS и синхронно
+        // https — без DNS и без очереди в DNS-поток
         final String[] httpsErr = new String[1];
-        LlmClient.checkUrl("https://api.example.com/v1", e -> httpsErr[0] = e);
+        final Looper[] httpsThread = new Looper[1];
+        LlmClient.checkUrl("https://api.example.com/v1", e -> {
+            httpsErr[0] = e;
+            httpsThread[0] = Looper.myLooper();
+        });
+        idleMain();
         assertNull(httpsErr[0]);
-        // http с литеральным IP — синхронно
+        assertEquals(Looper.getMainLooper(), httpsThread[0]);
+        // http с литеральным IP — синхронно, ответ на главном потоке
         final String[] ipErr = new String[1];
-        LlmClient.checkUrl("http://192.168.1.10:1234/v1", e -> ipErr[0] = e);
+        final Looper[] ipThread = new Looper[1];
+        LlmClient.checkUrl("http://192.168.1.10:1234/v1", e -> {
+            ipErr[0] = e;
+            ipThread[0] = Looper.myLooper();
+        });
+        idleMain();
         assertNull(ipErr[0]);
-        // http с именем хоста — резолв в фоновом потоке, колбэк приходит асинхронно:
-        // несуществующий домен даёт отказ, но без NetworkOnMainThreadException
-        final java.util.concurrent.CountDownLatch latch =
-                new java.util.concurrent.CountDownLatch(1);
+        assertEquals(Looper.getMainLooper(), ipThread[0]);
+        // http с именем хоста — резолв в фоновом потоке, колбэк приходит
+        // на главный поток: несуществующий домен даёт диагноз «не резолвится»,
+        // а не отказ про локальную сеть
         final String[] hostErr = new String[1];
+        final boolean[] hostDone = {false};
         LlmClient.checkUrl("http://mybox.invalid:11434/v1", e -> {
             hostErr[0] = e;
-            latch.countDown();
+            hostDone[0] = true;
         });
-        assertTrue(latch.await(15, java.util.concurrent.TimeUnit.SECONDS));
+        long deadline = System.currentTimeMillis() + 15_000;
+        while (!hostDone[0] && System.currentTimeMillis() < deadline) idleMain();
+        assertTrue(hostDone[0]);
         assertNotNull(hostErr[0]);
-        assertTrue(hostErr[0].contains("локальной сети"));
+        assertTrue(hostErr[0].contains("не резолвится"));
+    }
+
+    private static void idleMain() {
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    @Test
+    public void plainHttpRejectionSeparatesDnsFailureFromPolicy() {
+        Context c = RuntimeEnvironment.getApplication();
+        L.setLang(c, "ru");
+        // публичный литерал: отказ политики, диагноза DNS нет
+        String pub = LlmClient.insecureUrl("http://8.8.8.8/x");
+        assertNotNull(pub);
+        assertTrue(pub.contains("локальной сети"));
+        assertFalse(pub.contains("не резолвится"));
+        // имя не резолвится: другой текст, сети ещё нет — не виним политику
+        Net.putResolveState("mybox.invalid", Net.DnsState.FAIL);
+        String fail = Net.plainHttpRejection("mybox.invalid");
+        assertTrue(fail.contains("не резолвится"));
+        // имя резолвится в публичный адрес: снова политика
+        Net.putResolveState("example.com", Net.DnsState.PUBLIC);
+        String pol = Net.plainHttpRejection("example.com");
+        assertTrue(pol.contains("локальной сети"));
+        assertFalse(pol.contains("не резолвится"));
+    }
+
+    @Test
+    public void classifyHostsWithoutDns() {
+        assertEquals(Net.DnsState.PRIVATE, Net.classify("localhost"));
+        assertEquals(Net.DnsState.PRIVATE, Net.classify("mybox.localhost"));
+        assertEquals(Net.DnsState.PRIVATE, Net.classify("192.168.1.10"));
+        assertEquals(Net.DnsState.PRIVATE, Net.classify("10.1.2.3"));
+        assertEquals(Net.DnsState.PRIVATE, Net.classify("172.20.0.5"));
+        assertEquals(Net.DnsState.PUBLIC, Net.classify("8.8.8.8"));
+        assertEquals(Net.DnsState.PUBLIC, Net.classify("172.32.0.1"));
+        assertEquals(Net.DnsState.FAIL, Net.classify(""));
+        assertEquals(Net.DnsState.FAIL, Net.classify(null));
+    }
+
+    @Test
+    public void debugLogGoesToWorkingJournalNotCrashLog() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        java.io.File crash = new java.io.File(c.getFilesDir(), "crash.log");
+        java.io.File app = new java.io.File(c.getFilesDir(), "app.log");
+        crash.delete();
+        app.delete();
+        Log.debug(c, "тестовая нефатальная ошибка", new RuntimeException("boom"));
+        assertFalse(crash.exists());
+        assertTrue(app.exists());
+        String body = new String(java.nio.file.Files.readAllBytes(app.toPath()),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(body.contains("тестовая нефатальная ошибка"));
+        assertTrue(body.contains("boom"));
+        assertFalse(body.startsWith("[non-fatal]"));
     }
 
     @Test
