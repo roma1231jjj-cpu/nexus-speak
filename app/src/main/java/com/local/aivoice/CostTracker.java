@@ -20,18 +20,6 @@ public final class CostTracker {
         }
     }
 
-    /** Adds the cost of the last LLM call, using the model that really answered. */
-    public static synchronized void addLast(Context c) {
-        LlmClient.Usage usage = LlmClient.takeUsage();
-        if (usage == null || usage.prompt < 0) return;
-        add(c, usage.model, usage.prompt, usage.completion);
-    }
-
-    /** Kept for older call sites: the model argument is ignored on purpose. */
-    public static synchronized void addLast(Context c, String ignoredModel) {
-        addLast(c);
-    }
-
     /** Adds usage delivered to the callback of that exact request. */
     public static synchronized void add(Context c, LlmClient.Usage usage) {
         if (usage == null || usage.prompt < 0) return;
