@@ -205,6 +205,14 @@ The release build uses only your own key and stops with an error without one; it
 
 ## What's new
 
+**1.10.15 — audit 3: network, logs, signing**
+- The provider address check answers on the main thread — `CalledFromWrongThreadException` is closed; `https` is verified without a DNS thread; “the name does not resolve” is now distinct from “address is for the local network only”, a DNS failure is cached for 10 seconds instead of 120; requests run on a shared executor instead of a thread per request.
+- The address is validated as you type and on manual save — the error shows in the field instead of waiting for the first message. Cancelling the check no longer fires an LLM request, so tokens are not spent.
+- Honest logs: `Log.debug` writes to `app.log` in release builds too; `crash.log` and “Последний краш” list only real crashes; non-fatal update errors are no longer marked as crashes.
+- All networking runs on one shared `OkHttpClient`: the model catalog and chat share a single connection pool.
+- The release-signing guard now covers `install*`/`publish*` — a build without the key fails immediately instead of reaching publication unsigned.
+- i18n: 24 dead keys removed.
+
 **1.10.14 — new logo**
 - The v2-speak-3 logo is in: two speech bubbles with amber voice bars. The adaptive app icon is refreshed together with legacy icons in every density (mdpi–xxxhdpi), so the launcher shows the new mark — no stale cache.
 - Added a monochrome themed icon (Android 13+), the logo in notifications and the quick settings tile, and a header mark on the main screen that follows the active theme colors.
