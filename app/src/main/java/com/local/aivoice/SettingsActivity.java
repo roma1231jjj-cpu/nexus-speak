@@ -354,16 +354,21 @@ public class SettingsActivity extends AppCompatActivity {
                 }
             }
         });
+        // недописанный адрес не должен становиться рабочим для чата:
+        // сохраняем по потере фокуса и при уходе с экрана, а не на каждый символ
         urlEt.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
             @Override public void afterTextChanged(android.text.Editable e) {
-                String v = e.toString().trim();
-                if (!v.equals(SettingsStore.url(SettingsActivity.this))) {
-                    SettingsStore.p(SettingsActivity.this).edit().putString("url", v).apply();
-                }
+                urlDirty = true;
                 scheduleUrlCheck();
             }
+        });
+        urlEt.setOnFocusChangeListener((v, hasFocus) -> { if (!hasFocus) flushProviderUrl(); });
+        urlEt.setOnEditorActionListener((v, actionId, event) -> {
+            urlEt.clearFocus();
+            flushProviderUrl();
+            return false;
         });
         templateSel.setOnClickListener(v -> showPromptPicker());
         ttsSel.setOnClickListener(v -> pickTts());
@@ -374,6 +379,7 @@ public class SettingsActivity extends AppCompatActivity {
     private final android.os.Handler urlCheckHandler =
             new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable urlCheckPending;
+    private boolean urlDirty;
 
     /** Проверка адреса сразу при вводе, а не при первом сообщении. */
     private void scheduleUrlCheck() {
@@ -1095,6 +1101,8 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void loadModels() {
+        // каталог запрашивается у адреса из поля: сохраняем перед запросом
+        flushProviderUrl();
         if (SettingsStore.url(this).trim().isEmpty()) {
             modelCatalogStatus.setText(L.s("Провайдер не выбран, нажми «Выбрать провайдера»"));
             return;
@@ -1569,6 +1577,8 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void testLlm() {
+        // проверяем то, что человек реально набрал в поле
+        flushProviderUrl();
         String key = SettingsStore.key(this).trim();
         if (SettingsStore.url(this).trim().isEmpty()) {
             Toast.makeText(this, L.s("Сначала выбери провайдера"), Toast.LENGTH_LONG).show();
@@ -1655,9 +1665,20 @@ public class SettingsActivity extends AppCompatActivity {
         }
     };
 
+    /** пишет адрес из поля в настройки, если он там ещё не сохранён */
+    private void flushProviderUrl() {
+        if (!urlDirty) return;
+        urlDirty = false;
+        String v = urlEt.getText().toString().trim();
+        if (!v.equals(SettingsStore.url(this))) {
+            SettingsStore.p(this).edit().putString("url", v).apply();
+        }
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
+        flushProviderUrl();
         liveTick = false;
         findViewById(R.id.wakeLive).removeCallbacks(liveTickRun);
         // сохраняем копию настроек перед уходом из экрана
