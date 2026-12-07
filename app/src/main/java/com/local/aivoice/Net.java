@@ -126,12 +126,9 @@ public final class Net {
         // имя хоста: из кэша, без DNS на главном потоке
         Resolved r = RESOLVE_CACHE.get(h);
         if (Looper.myLooper() != null && Looper.myLooper() == Looper.getMainLooper()) {
-            // как и раньше: на главном верим только свежему кэшу,
-            // просроченный резолв запускаем заново и пока отказываем
-            if (r != null && fresh(r)) {
-                onDnsThread(() -> refresh(h));
-                return r.state;
-            }
+            // на главном верим только свежему кэшу; фоновый резолв запускаем
+            // один раз на просроченную запись, а не на каждый вызов
+            if (r != null && fresh(r)) return r.state;
             onDnsThread(() -> resolveNow(h));
             return DnsState.FAIL;
         }
@@ -145,11 +142,6 @@ public final class Net {
 
     private static long ttlFor(DnsState state) {
         return state == DnsState.FAIL ? FAIL_TTL_NANOS : CACHE_TTL_NANOS;
-    }
-
-    /** Свежий резолв в кэш, без изменения смысла: вернуть прошлое состояние. */
-    private static void refresh(String h) {
-        resolveNow(h);
     }
 
     private static DnsState resolveNow(String h) {
