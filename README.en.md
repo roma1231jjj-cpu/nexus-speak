@@ -205,6 +205,13 @@ The release build uses only your own key and stops with an error without one; it
 
 ## What's new
 
+**1.10.16 — audit 4: connection-level network, AI streaming, logs**
+- SSRF/DNS-rebinding is closed at the connection level: http passes only when the connection's actual IP is local (loopback/private ranges), outbound is https only. The window between address validation and sending the key is closed: OkHttp re-resolves, but the connection passes the guard on every route. The same guard covers chat, model catalog, updates, WebTools and TTS.
+- Background AI-stream callbacks no longer touch the UI or voice after the screen is gone (`isFinishing`/`isDestroyed`), while the conversation history is still kept in full — the saving contract is intact.
+- The provider address is saved on focus change, Enter, and when the screen goes to background — flushed before the model catalog and “test connection”.
+- classify no longer schedules a DNS task per call: the background resolve runs only for stale cache.
+- `Log.write` is synchronized (one full line from any thread), rotation cuts the log at line boundaries; query strings are scrubbed from error texts in the log; non-fatal update errors go to `Log.debug` instead of crash.log.
+
 **1.10.15 — audit 3: network, logs, signing**
 - The provider address check answers on the main thread — `CalledFromWrongThreadException` is closed; `https` is verified without a DNS thread; “the name does not resolve” is now distinct from “address is for the local network only”, a DNS failure is cached for 10 seconds instead of 120; requests run on a shared executor instead of a thread per request.
 - The address is validated as you type and on manual save — the error shows in the field instead of waiting for the first message. Cancelling the check no longer fires an LLM request, so tokens are not spent.
