@@ -33,18 +33,25 @@ public final class Log {
         return sw.toString();
     }
 
+    /** один замок на оба журнала: строки из разных потоков не перемешиваются */
+    private static final Object WRITE_LOCK = new Object();
+
     private static void write(File f, String prefix, String body, boolean blankLine) {
-        try {
-            rotate(f);
-            PrintWriter pw = new PrintWriter(new java.io.FileOutputStream(f, true));
-            pw.append(prefix).append(body).append(blankLine ? "\n" : "");
-            pw.close();
-        } catch (Throwable ignored) {
+        synchronized (WRITE_LOCK) {
+            try {
+                rotate(f);
+                PrintWriter pw = new PrintWriter(new java.io.FileOutputStream(f, true));
+                pw.append(prefix).append(body).append(blankLine ? "\n" : "");
+                pw.close();
+            } catch (Throwable ignored) {
+            }
         }
     }
 
     /** Держим журнал в разумных рамках, но не стираем его целиком:
-     *  последние строки перед новым сбоем как раз и нужны для разбора. */
+     *  последние строки перед новым сбоем как раз и нужны для разбора.
+     *  Хвост выравнивается по границе строки: разрезанная посередине запись
+     *  дальше только путает разбор, начинаем с первого целого перевода строки. */
     private static void rotate(File f) {
         try {
             if (f.exists() && f.length() > 200_000) {
@@ -53,8 +60,12 @@ public final class Log {
                     raf.seek(f.length() - tail.length);
                     raf.readFully(tail);
                 }
+                int start = 0;
+                while (start < tail.length && tail[start] != '\n') start++;
+                start++;
+                if (start >= tail.length) return;
                 try (java.io.FileOutputStream cut = new java.io.FileOutputStream(f)) {
-                    cut.write(tail);
+                    cut.write(tail, start, tail.length - start);
                 }
             }
         } catch (Throwable ignored) {
