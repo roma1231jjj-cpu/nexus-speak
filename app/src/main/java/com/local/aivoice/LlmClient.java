@@ -38,7 +38,7 @@ public class LlmClient {
         }
     }
 
-    /** usage + model of the last completed call; taken once by CostTracker */
+    /** usage + model of the completed call; CostTracker.add keeps the last one */
     public static final class Usage {
         public final String model;
         public final int prompt;
@@ -321,7 +321,7 @@ public class LlmClient {
                             detail = resp.body() != null ? resp.body().string() : "";
                         } catch (Throwable ignored) {
                         }
-                        String err = "HTTP " + resp.code() + " (" + trimUrl(fUrl)
+                        String err = "HTTP " + resp.code() + " (" + scrub(trimUrl(fUrl))
                                 + "/chat/completions, модель «" + fModel + "»)";
                         String h = hint(resp.code());
                         if (h != null) err += "\n" + h;
@@ -539,14 +539,23 @@ public class LlmClient {
                 .post(() -> cb.onDone(text, err));
     }
 
+    /** в журнал и на экран не должно попадать содержимое query-строки:
+     *  туда нередко пишут персональный текст, а исключение OkHttp
+     *  умеет тащить весь URL целиком. */
+    private static String scrub(String s) {
+        if (s == null || s.indexOf('?') < 0) return s;
+        return s.replaceAll("(https?://[^\\s)\"']+?)\\?[^\\s)\"']+", "$1");
+    }
+
+    private static String abbrev(String s) {
+        return (s == null ? "" : scrub(s)).length() > 400
+                ? scrub(s).substring(0, 400) : scrub(s);
+    }
+
     private static String trimUrl(String u) {
         u = u.trim();
         while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
         return u;
-    }
-
-    private static String abbrev(String s) {
-        return s.length() > 400 ? s.substring(0, 400) : s;
     }
 
     private static void post(Callback cb, String text, String err) {

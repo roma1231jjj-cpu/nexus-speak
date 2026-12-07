@@ -22,7 +22,7 @@ public class InstallResultReceiver extends BroadcastReceiver {
                 try {
                     c.startActivity(confirm);
                 } catch (Throwable t) {
-                    Log.crash(c, t);
+                    Log.debug(c, "установка: не открыли подтверждение", t);
                     Toast.makeText(c, L.s("Не удалось открыть установщик: %s", t),
                             Toast.LENGTH_LONG).show();
                 }
@@ -30,7 +30,8 @@ public class InstallResultReceiver extends BroadcastReceiver {
                 // Система попросила подтверждение, но не дала Intent. Без него
                 // установка не продолжится, честно сообщаем и убираем файл,
                 // чтобы «обновление» не висело вечно.
-                Log.crash(c, new IllegalStateException("STATUS_PENDING_USER_ACTION without EXTRA_INTENT"));
+                Log.debug(c, "установка: подтверждение без EXTRA_INTENT",
+                        new IllegalStateException("STATUS_PENDING_USER_ACTION without EXTRA_INTENT"));
                 finishPending(c);
                 Toast.makeText(c, L.s("Установщик не передал окно подтверждения, попробуй скачать обновление ещё раз"),
                         Toast.LENGTH_LONG).show();
