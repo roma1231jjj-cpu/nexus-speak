@@ -17,11 +17,14 @@ import okhttp3.Response;
 /** Web access for the assistant: DuckDuckGo search + page reading. */
 public final class WebTools {
     private static final int MAX_BODY = 1_000_000;
-    private static final OkHttpClient HTTP = new OkHttpClient.Builder()
+    /** Пул и политика общие с LlmClient, таймауты свои. */
+    private static final OkHttpClient HTTP = com.local.aivoice.LlmClient.http().newBuilder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .followRedirects(false)
             .followSslRedirects(false)
+            // rebinding уже после validate(): IP проверяется на соединении
+            .addNetworkInterceptor(Net.publicGuard())
             .build();
 
     private WebTools() {}

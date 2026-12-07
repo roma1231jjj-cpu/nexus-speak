@@ -54,6 +54,10 @@ public class LlmClient {
     private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
+            // политика на уровне соединения: http только в локальную сеть,
+            // проверка по фактическому IP закрывает DNS-rebinding между
+            // проверкой адреса и отправкой ключа
+            .addNetworkInterceptor(Net.httpGuard())
             .build();
 
     /** Общий клиент с общим пулом соединений: производные клики через newBuilder() пул не плодят. */

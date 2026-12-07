@@ -41,8 +41,8 @@ final class EdgeTts {
     private static final String WS_BASE =
             "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1";
 
-    /** One shared client: a new OkHttpClient per phrase leaked threads and connections. */
-    private static final OkHttpClient HTTP = new OkHttpClient.Builder()
+    /** One shared client: pools are reused with LlmClient, timeouts stay local. */
+    private static final OkHttpClient HTTP = LlmClient.http().newBuilder()
             .connectTimeout(6, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .build();

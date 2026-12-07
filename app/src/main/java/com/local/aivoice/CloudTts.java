@@ -94,8 +94,8 @@ public class CloudTts {
         return System.currentTimeMillis() < cloudBlockedUntil;
     }
 
-    /** One client for all players: pools and thread pools are reused. */
-    private static final OkHttpClient HTTP = new OkHttpClient.Builder()
+    /** One client for all players: pools and thread pools are reused with LlmClient. */
+    private static final OkHttpClient HTTP = LlmClient.http().newBuilder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(45, TimeUnit.SECONDS)
             .build();

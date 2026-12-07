@@ -175,6 +175,53 @@ public final class Net {
                 new Resolved(state, System.nanoTime()));
     }
 
+    /** Локальный/зарезервированный адрес с точки зрения SSRF. */
+    public static boolean isLocalIp(java.net.InetAddress a) {
+        return a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress()
+                || a.isSiteLocalAddress() || a.isMulticastAddress();
+    }
+
+    /**
+     * Проверка на уровне соединения: IP уже выбран, запрос ещё не отправлен,
+     * значит ключ или текст не уйдут на адрес, который политика запрещает.
+     * Закрывает DNS-rebinding между проверкой адреса (insecureUrl, checkUrl)
+     * и самой отправкой: OkHttp резолвит имя заново, но соединение проходит
+     * через этот guard. Reject-роуты (другие записи DNS) перебираются дальше.
+     */
+    public static okhttp3.Interceptor httpGuard() {
+        return chain -> {
+            okhttp3.Request req = chain.request();
+            if (!"http".equalsIgnoreCase(req.url().scheme())) return chain.proceed(req);
+            InetAddress ip = ipOf(chain);
+            if (ip == null || !(ip.isLoopbackAddress() || ip.isSiteLocalAddress())) {
+                throw new java.io.IOException(plainHttpRejection(req.url().host()));
+            }
+            return chain.proceed(req);
+        };
+    }
+
+    /** Наружные выборки (web_search, open_url): сервер обязан быть публичным. */
+    public static okhttp3.Interceptor publicGuard() {
+        return chain -> {
+            okhttp3.Request req = chain.request();
+            InetAddress ip = ipOf(chain);
+            if (ip == null || isLocalIp(ip)) {
+                throw new java.io.IOException(L.s("Сервер «%s» оказался локальным адресом, "
+                        + "такой ходить не буду.", req.url().host()));
+            }
+            return chain.proceed(req);
+        };
+    }
+
+    private static InetAddress ipOf(okhttp3.Interceptor.Chain chain) {
+        try {
+            okhttp3.Connection c = chain.connection();
+            return c != null && c.socket() != null ? c.socket().getInetAddress() : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     /** Человекочитаемый отказ для http:// мимо локальной сети. */
     public static String plainHttpRejection() {
         return L.s("Открытый трафик (http://) разрешён только адресам локальной сети, "
