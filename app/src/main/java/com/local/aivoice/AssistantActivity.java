@@ -892,7 +892,8 @@ public class AssistantActivity extends AppCompatActivity {
         AssistantEngine.processStream(this, userText, ConversationStore.get(this),
                 new AssistantEngine.StreamCb() {
             @Override public void onDelta(String delta) {
-                if (!loopActive || aborted[0] || req != requestSeq || token.isCancelled()) return;
+                if (!loopActive || isFinishing() || isDestroyed()
+                        || aborted[0] || req != requestSeq || token.isCancelled()) return;
                 streamed.append(delta);
                 // начинаем говорить, как только набралась первая фраза
                 int cut = lastSentenceEnd(streamed, spokenUpTo[0]);
@@ -921,6 +922,7 @@ public class AssistantActivity extends AppCompatActivity {
 
             @Override public void onAbort() {
                 if (req != requestSeq) return;
+                if (isFinishing() || isDestroyed()) { aborted[0] = true; return; }
                 aborted[0] = true;
                 token.cancel();
                 Macros.cancelWait();
@@ -952,7 +954,8 @@ public class AssistantActivity extends AppCompatActivity {
                 ConversationStore.add(AssistantActivity.this, "assistant",
                         ok ? finalText : L.s("Ошибка: ")
                                 + (error == null ? L.s("Пустой ответ модели") : error));
-                if (!loopActive) return;
+                // смерть экрана: история уже записана, озвучку и UI не трогаем
+                if (!loopActive || isFinishing() || isDestroyed()) return;
                 if (error != null || finalText == null || finalText.trim().isEmpty()) {
                     String msg = error == null ? L.s("Пустой ответ модели") : error;
                     appendTranscript(L.s("Ошибка: "), msg);

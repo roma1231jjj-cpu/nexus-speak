@@ -98,10 +98,30 @@ public final class AssistantEngine {
         return sb.toString();
     }
 
+    /** Колбэки умирающей Activity: доставка только на главном потоке. */
+    private static final android.os.Handler MAIN =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+
+    /** notConfigured звал cb.onDone синхронно, в том числе из фонового потока
+     *  рекурсивного stepStream после инструмента: теперь всегда через main. */
+    private static Cb mainCb(Cb cb) {
+        return (finalText, error) -> MAIN.post(() -> cb.onDone(finalText, error));
+    }
+
+    private static StreamCb mainCb(StreamCb cb) {
+        return new StreamCb() {
+            @Override public void onDelta(String delta) { MAIN.post(() -> cb.onDelta(delta)); }
+            @Override public void onAbort() { MAIN.post(cb::onAbort); }
+            @Override public void onDone(String finalText, String error) {
+                MAIN.post(() -> cb.onDone(finalText, error));
+            }
+        };
+    }
+
     public static void process(Context ctx, String userText, List<String[]> history, Cb cb) {
         List<String[]> msgs = new ArrayList<>(history);
         msgs.add(new String[]{"user", userText});
-        step(ctx, msgs, 0, userText, null, false, cb);
+        step(ctx, msgs, 0, userText, null, false, mainCb(cb));
     }
 
     /** не дублируем реплику, если вызывающий уже положил её в историю */
@@ -119,7 +139,7 @@ public final class AssistantEngine {
         List<String[]> msgs = new ArrayList<>(history);
         appendUser(msgs, userText);
         LlmClient.CancelToken token = new LlmClient.CancelToken();
-        processStream(ctx, userText, msgs, cb, token);
+        processStream(ctx, userText, msgs, mainCb(cb), token);
         return token;
     }
 
