@@ -2,6 +2,7 @@ package com.local.aivoice;
 
 import android.Manifest;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -1992,20 +1993,22 @@ public class SettingsActivity extends AppCompatActivity {
                         return;
                     }
                     SecretStore.put(this, "key", j.optString("key", SettingsStore.key(this)));
-                    SettingsStore.p(this).edit()
-                        .putString("url", importedUrl)
-                        .putString("model", j.optString("model", SettingsStore.model(this)))
-                        .putString("visionModel", j.optString("visionModel", SettingsStore.visionModel(this)))
-                        .putString("textFallback", j.optString("textFallback", ""))
-                        .putString("visionFallback", j.optString("visionFallback", ""))
-                        .putBoolean("visionEnabled", j.optBoolean("visionEnabled", true))
-                        .putString("system", j.optString("system", ""))
-                        .putString("promptName", j.optString("promptName", PromptTemplates.DEFAULT_NAME))
-                        .putString("ttsEngine", j.optString("ttsEngine", ""))
-                        .putInt("voiceVolume", j.optInt("voiceVolume", 100))
-                        .putBoolean("keepScreenOn", j.optBoolean("keepScreenOn", false))
-                        .putString("userPrompts", j.optString("userPrompts", "[]"))
-                        .apply();
+                    // поле, отсутствующее в файле, не трогаем: раньше пустым
+                    // значением затирались уже настроенные модель, промпт, движок
+                    SharedPreferences.Editor ed = SettingsStore.p(this).edit();
+                    if (j.has("url")) ed.putString("url", importedUrl);
+                    if (j.has("model")) ed.putString("model", j.optString("model"));
+                    if (j.has("visionModel")) ed.putString("visionModel", j.optString("visionModel"));
+                    if (j.has("textFallback")) ed.putString("textFallback", j.optString("textFallback"));
+                    if (j.has("visionFallback")) ed.putString("visionFallback", j.optString("visionFallback"));
+                    if (j.has("visionEnabled")) ed.putBoolean("visionEnabled", j.optBoolean("visionEnabled"));
+                    if (j.has("system")) ed.putString("system", j.optString("system"));
+                    if (j.has("promptName")) ed.putString("promptName", j.optString("promptName"));
+                    if (j.has("ttsEngine")) ed.putString("ttsEngine", j.optString("ttsEngine"));
+                    if (j.has("voiceVolume")) ed.putInt("voiceVolume", j.optInt("voiceVolume"));
+                    if (j.has("keepScreenOn")) ed.putBoolean("keepScreenOn", j.optBoolean("keepScreenOn"));
+                    if (j.has("userPrompts")) ed.putString("userPrompts", j.optString("userPrompts"));
+                    ed.apply();
                     Toast.makeText(this, L.s("Настройки импортированы"), Toast.LENGTH_SHORT).show();
                     recreate();
                 }));
