@@ -299,6 +299,7 @@
   "Отключить оптимизацию батареи": "Disable battery optimization",
   "Открываю панель, нажми, если не открылась": "Opening the panel, tap if it didn't open",
   "Открытый трафик (http://) разрешён только адресам локальной сети, для интернета нужен https://": "Plain traffic (http://) is allowed only to local-network addresses, the internet needs https://",
+  "Сервер «%s» оказался локальным адресом, такой ходить не буду.": "Server \"%s\" turned out to be a local address, I won't send requests there.",
   "Открыть выбор помощника": "Open the assistant picker",
   "Отмена": "Cancel",
   "Отправить": "Send",
