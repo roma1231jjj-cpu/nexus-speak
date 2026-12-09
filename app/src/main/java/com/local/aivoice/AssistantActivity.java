@@ -78,6 +78,8 @@ public class AssistantActivity extends AppCompatActivity {
     /** in-flight LLM request: barge-in cancels the socket instead of letting it run */
     private volatile LlmClient.CancelToken pendingRequest;
     private int requestSeq = 0;
+    /** текст уже снятого стрима текущего запроса: при барге-ин он дописывается в историю */
+    private final StringBuilder streamed = new StringBuilder();
 
     @SuppressLint("MissingPermission")
     @Override
@@ -790,6 +792,14 @@ public class AssistantActivity extends AppCompatActivity {
     private void cancelPendingRequest() {
         LlmClient.CancelToken t = pendingRequest;
         pendingRequest = null;
+        // колбэков после отмены не будет: недоговорённый ответ дописываем в
+        // историю, чтобы вопрос не остался без ответа. Строки с "@@" —
+        // служебные, их ответом ассистента не сохраняем.
+        String partial = streamed.toString().trim();
+        if (t != null && !partial.isEmpty() && !partial.contains("@@")) {
+            ConversationStore.add(this, "assistant", partial);
+        }
+        streamed.setLength(0);
         if (t != null) t.cancel();
         Macros.cancelWait();
         requestSeq++;
@@ -872,6 +882,14 @@ public class AssistantActivity extends AppCompatActivity {
         afterAnswer = false;
         final String userText = text.trim();
         appendTranscript(L.s("Вы: "), userText);
+        // прежний запрос дописывает недоговорённый ответ в историю до того,
+        // как туда ляжет новая реплика пользователя
+        cancelPendingRequest();
+        // реплика уходит в историю сразу, при отправке: перебитый вопрос не
+        // должен теряться. Ответ ассистента допишется в onDone, при отмене —
+        // в cancelPendingRequest.
+        ConversationStore.add(this, "user", userText);
+        streamed.setLength(0);
         busy = true;
         busyNow = true;
         setStatus(L.s("Думаю…"), true);
@@ -880,12 +898,10 @@ public class AssistantActivity extends AppCompatActivity {
         startThinkingDots();
         updateMicButton();
 
-        final StringBuilder streamed = new StringBuilder();
         final int[] spokenUpTo = {0};
         final boolean[] spokeAnything = {false};
         final boolean[] aborted = {false};
 
-        cancelPendingRequest();
         final int req = ++requestSeq;
         final LlmClient.CancelToken token = new LlmClient.CancelToken();
         pendingRequest = token;
@@ -946,11 +962,10 @@ public class AssistantActivity extends AppCompatActivity {
                 busyNow = false;
                 stopThinkingDots();
                 boolean ok = error == null && finalText != null && !finalText.trim().isEmpty();
-                // Save the turn even if the panel is closing: the answer must
-                // not disappear from history when !loopActive is already true.
-                // A failure is saved as an assistant turn too, so the next
-                // request does not see two user messages in a row.
-                ConversationStore.add(AssistantActivity.this, "user", userText);
+                // Реплика пользователя уже в истории с момента отправки, здесь
+                // только ответ. Cохраняем даже при закрытии панели: ответ не
+                // должен пропасть. Сбой тоже сохраняется как ответ, чтобы
+                // следующий запрос не увидел два сообщения пользователя подряд.
                 ConversationStore.add(AssistantActivity.this, "assistant",
                         ok ? finalText : L.s("Ошибка: ")
                                 + (error == null ? L.s("Пустой ответ модели") : error));
