@@ -21,10 +21,25 @@ public final class Log {
      */
     public static void debug(Context c, String what, Throwable t) {
         if (c == null) return;
+        appLog(c, what, sw(t));
+    }
+
+    private static void appLog(Context c, String what, String body) {
         String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
                 .format(new Date());
         write(new File(c.getFilesDir(), "app.log"),
-                "[" + stamp + "] " + what + ": ", sw(t), true);
+                "[" + stamp + "] " + what + ": ", body, true);
+    }
+
+    /** Отладочное: в {@link #debug}, но только в debug-сборке, в release — тишина. */
+    public static void d(Context c, String what, Throwable t) {
+        if (!BuildConfig.DEBUG || c == null) return;
+        appLog(c, what, sw(t));
+    }
+
+    public static void d(Context c, String what, String detail) {
+        if (!BuildConfig.DEBUG || c == null) return;
+        appLog(c, what, detail == null ? "" : detail);
     }
 
     private static String sw(Throwable t) {

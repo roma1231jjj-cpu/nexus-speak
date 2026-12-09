@@ -105,8 +105,8 @@ public class TtsSpeaker {
                     // Теперь фраза остаётся в pendingText, её озвучит onInit().
                     problem = "cloud";
                     cloudError = error;
-                    if (error != null && BuildConfig.DEBUG)
-                        android.util.Log.w("NexusTts", "cloud: " + error);
+                    if (error != null) Log.d(ctx.getApplicationContext(),
+                            "tts: облако не ответило, фолбэк на системный голос", error);
                     main.post(() -> {
                         if (cloud != null) { cloud.shutdown(); cloud = null; }
                         init();

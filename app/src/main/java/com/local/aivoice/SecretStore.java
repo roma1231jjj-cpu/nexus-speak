@@ -34,7 +34,7 @@ public final class SecretStore {
             try {
                 return decrypt(enc);
             } catch (Throwable t) {
-                android.util.Log.w("NexusSecret", "cannot decrypt " + name + ": " + t);
+                Log.d(c, "секрет " + name + ": не удалось расшифровать", t);
                 return "";
             }
         }
@@ -58,7 +58,7 @@ public final class SecretStore {
         } catch (Throwable t) {
             // Keystore is unavailable on a broken device: keep the app usable,
             // but never silently lose the key. This path is still private prefs.
-            android.util.Log.e("NexusSecret", "keystore unavailable, storing private pref: " + t);
+            Log.d(c, "keystore недоступен, ключ " + name + " храним в приватных настройках", t);
             edit.putString(name, plain).apply();
         }
     }
