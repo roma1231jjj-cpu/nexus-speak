@@ -39,8 +39,8 @@ android {
         // -Plowapi — только для сборки под старый эмулятор (скриншоты), релиз всегда 33
         minSdk = if (project.hasProperty("lowapi")) 28 else 33
         targetSdk = 34
-        versionCode = 69
-        versionName = "1.10.16"
+        versionCode = 70
+        versionName = "1.10.17"
         buildFeatures { buildConfig = true }
         buildConfigField("boolean", "SAFE_MODE",
                 if (project.hasProperty("safe")) "true" else "false")
