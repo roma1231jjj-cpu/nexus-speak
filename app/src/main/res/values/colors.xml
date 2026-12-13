@@ -1,52 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Nexus Design System v2: тёмная тема — почти-чёрный + ступени серого, акцент янтарь -->
-    <color name="nx_dark_bg">#FF0B0C0E</color>
-    <color name="nx_dark_surface">#FF121417</color>
-    <color name="nx_dark_raised">#FF191C20</color>
-    <color name="nx_dark_overlay">#FF20242A</color>
-    <color name="nx_dark_skeleton">#FF1A1D21</color>
-    <color name="nx_dark_border_subtle">#FF1F2328</color>
-    <color name="nx_dark_border_default">#FF2A2F36</color>
-    <color name="nx_dark_border_strong">#FF3A414B</color>
-    <color name="nx_dark_text">#FFEDEEF0</color>
-    <color name="nx_dark_text_dim">#FFA0A7B0</color>
-    <color name="nx_dark_text_tertiary">#FF6E7681</color>
-    <color name="nx_dark_on_primary">#FF17130A</color>
-    <color name="nx_dark_primary">#FFE8A33D</color>
-    <color name="nx_dark_accent_subtle">#FF2B2214</color>
-    <color name="nx_dark_ok">#FF40A85B</color>
-    <color name="nx_dark_warn">#FFE8A33D</color>
-    <color name="nx_dark_danger">#FFE5534B</color>
-    <color name="nx_dark_danger_subtle">#FF2B1514</color>
-    <color name="nx_dark_ripple">#2EE8A33D</color>
-    <color name="nx_dark_scrim">#8C000000</color>
-    <color name="nx_dark_handle">#FF6E7681</color>
+    <!-- Nexus Design System v3 «Риска»: тёплый графит + кобальт hue 220, нейтрали n50..n900, акцент a100..a950 -->
+    <color name="nx_dark_bg">#FF171613</color>
+    <color name="nx_dark_surface">#FF26241F</color>
+    <color name="nx_dark_raised">#FF33312A</color>
+    <color name="nx_dark_overlay">#FF33312A</color>
+    <color name="nx_dark_skeleton">#FF201E19</color>
+    <color name="nx_dark_border_subtle">#FF33312A</color>
+    <color name="nx_dark_border_default">#FF57534A</color>
+    <color name="nx_dark_border_strong">#FF7D786A</color>
+    <color name="nx_dark_text">#FFEEEAE0</color>
+    <color name="nx_dark_text_dim">#FFC4BFB0</color>
+    <color name="nx_dark_text_tertiary">#FFA29C8B</color>
+    <color name="nx_dark_on_primary">#FF171613</color>
+    <color name="nx_dark_primary">#FF6E9BFF</color>
+    <color name="nx_dark_accent_subtle">#FF1C2744</color>
+    <color name="nx_dark_ok">#FF5BC48A</color>
+    <color name="nx_dark_warn">#FFE5B53B</color>
+    <color name="nx_dark_danger">#FFF2736B</color>
+    <color name="nx_dark_danger_subtle">#FF351B19</color>
+    <color name="nx_dark_ripple">#2E6E9BFF</color>
+    <color name="nx_dark_scrim">#B8080706</color>
+    <color name="nx_dark_handle">#FF7D786A</color>
     <color name="nx_dark_ghost">#0DFFFFFF</color>
 
-    <!-- Светлая тема: тёплый светлый канвас, акцент тёмный янтарь -->
-    <color name="nx_light_bg">#FFF6F4EF</color>
-    <color name="nx_light_surface">#FFFCFAF6</color>
+    <!-- Светлая тема: бумага v3, не инверсия тёмной -->
+    <color name="nx_light_bg">#FFF7F4ED</color>
+    <color name="nx_light_surface">#FFFFFEFA</color>
     <color name="nx_light_raised">#FFFFFFFF</color>
     <color name="nx_light_overlay">#FFFFFFFF</color>
-    <color name="nx_light_skeleton">#FFECE7DD</color>
-    <color name="nx_light_border_subtle">#FFE8E3D8</color>
-    <color name="nx_light_border_default">#FFD9D3C6</color>
-    <color name="nx_light_border_strong">#FFBFB8A8</color>
-    <color name="nx_light_text">#FF201E19</color>
-    <color name="nx_light_text_dim">#FF5C584E</color>
-    <color name="nx_light_text_tertiary">#FF8A8578</color>
+    <color name="nx_light_skeleton">#FFEEEAE0</color>
+    <color name="nx_light_border_subtle">#FFDEDACD</color>
+    <color name="nx_light_border_default">#FFC4BFB0</color>
+    <color name="nx_light_border_strong">#FF7D786A</color>
+    <color name="nx_light_text">#FF171613</color>
+    <color name="nx_light_text_dim">#FF33312A</color>
+    <color name="nx_light_text_tertiary">#FF57534A</color>
     <color name="nx_light_on_primary">#FFFFFFFF</color>
-    <color name="nx_light_primary">#FF9A650D</color>
-    <color name="nx_light_accent_subtle">#FFF3E8CF</color>
-    <color name="nx_light_ok">#FF2E8A44</color>
-    <color name="nx_light_warn">#FF9A650D</color>
-    <color name="nx_light_danger">#FFC43D36</color>
-    <color name="nx_light_danger_subtle">#FFF7E4E2</color>
-    <color name="nx_light_ripple">#2E9A650D</color>
-    <color name="nx_light_scrim">#59201E19</color>
-    <color name="nx_light_handle">#FF8A8578</color>
+    <color name="nx_light_primary">#FF2447C9</color>
+    <color name="nx_light_accent_subtle">#FFE3E9FA</color>
+    <color name="nx_light_ok">#FF166A3C</color>
+    <color name="nx_light_warn">#FF8A5A00</color>
+    <color name="nx_light_danger">#FFB42318</color>
+    <color name="nx_light_danger_subtle">#FFFCE8E5</color>
+    <color name="nx_light_ripple">#2E2447C9</color>
+    <color name="nx_light_scrim">#73201E19</color>
+    <color name="nx_light_handle">#FF57534A</color>
     <color name="nx_light_ghost">#14000000</color>
 
-    <color name="iconBg">#FF0B0C0E</color>
+    <color name="iconBg">#FF171613</color>
 </resources>

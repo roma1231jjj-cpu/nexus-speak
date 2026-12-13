@@ -21,3 +21,6 @@ gradle/wrapper/*
 keystore.properties
 *.jks
 *.keystore
+
+# CI-workflow: push requiren scope workflow, lokalno do pereautorizacii
+.github/

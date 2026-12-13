@@ -1,8 +1,8 @@
 {
-  "versionCode": 70,
-  "versionName": "1.10.17",
+  "versionCode": 71,
+  "versionName": "1.10.18",
   "apkUrl": "https://github.com/roma1231jjj-cpu/nexus-speak/releases/latest/download/Nexus.apk",
-  "sha256": "a93024fa4a4adf4bdc91e1074bf679b191253d04efa43f3002747448589e22c0",
-  "notes": "1.10.17: фиксы арена-аудита. Прерванный вопрос больше не пропадает из истории (реплика сохраняется сразу, недоговорённый ответ дописывается при отмене), импорт настроек не затирает отсутствующие поля, переведена строка отказа publicGuard, секреты не текут в logcat release.",
+  "sha256": "18c5c7b318c9ba4714bef1c8037ae5314d2f61ee88251f1d1b7c9756e6b7c165",
+  "notes": "1.10.18: дизайн v3 «Риска» — тёплый графит вместо чёрного, кобальт вместо янтарного, светлая тема «бумага», статусы в палитре v3. Логика озвучки, звонков и чата не менялась.",
   "url": "https://github.com/roma1231jjj-cpu/nexus-speak/releases/latest/download/Nexus.apk"
 }

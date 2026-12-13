@@ -106,7 +106,7 @@ public final class Ui {
             }
             if (root != null) repaint(root);
             View sheet = a.findViewById(R.id.sheet);
-            if (sheet != null) sheet.setBackgroundColor(0xFF121417);
+            if (sheet != null) sheet.setBackgroundColor(0xFF26241F);
             a.getWindow().setStatusBarColor(Color.BLACK);
             a.getWindow().setNavigationBarColor(Color.BLACK);
         } catch (Throwable ignored) {

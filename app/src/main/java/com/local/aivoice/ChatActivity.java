@@ -126,7 +126,7 @@ public class ChatActivity extends AppCompatActivity {
             int track = (dim & 0x00FFFFFF) | 0x33000000;
             wakeSwitch.setThumbTintList(new android.content.res.ColorStateList(
                     new int[][]{{android.R.attr.state_checked}, {}},
-                    new int[]{accent, 0xFFF2F5FF}));
+                    new int[]{accent, 0xFFC3D1F7}));
             wakeSwitch.setTrackTintList(new android.content.res.ColorStateList(
                     new int[][]{{android.R.attr.state_checked}, {}},
                     new int[]{(accent & 0x00FFFFFF) | 0x55000000, track}));

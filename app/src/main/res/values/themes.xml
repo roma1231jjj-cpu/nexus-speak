@@ -225,12 +225,12 @@
         <item name="android:windowBackground">#FF000000</item>
         <item name="android:statusBarColor">#FF000000</item>
         <item name="android:navigationBarColor">#FF000000</item>
-        <item name="colorSurface">#FF0B0C0E</item>
+        <item name="colorSurface">#FF171613</item>
         <item name="nxBg">#FF000000</item>
-        <item name="nxSurface">#FF0B0C0E</item>
-        <item name="nxSheetBg">#FF121417</item>
-        <item name="nxCardFill">#FF0B0C0E</item>
-        <item name="nxGlassFill">#FF121417</item>
-        <item name="nxSkeleton">#FF1A1D21</item>
+        <item name="nxSurface">#FF171613</item>
+        <item name="nxSheetBg">#FF26241F</item>
+        <item name="nxCardFill">#FF171613</item>
+        <item name="nxGlassFill">#FF26241F</item>
+        <item name="nxSkeleton">#FF201E19</item>
     </style>
 </resources>
