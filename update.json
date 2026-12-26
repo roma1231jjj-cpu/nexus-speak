@@ -1,8 +1,8 @@
 {
-  "versionCode": 71,
-  "versionName": "1.10.18",
+  "versionCode": 72,
+  "versionName": "1.10.19",
   "apkUrl": "https://github.com/roma1231jjj-cpu/nexus-speak/releases/latest/download/Nexus.apk",
   "sha256": "18c5c7b318c9ba4714bef1c8037ae5314d2f61ee88251f1d1b7c9756e6b7c165",
-  "notes": "1.10.18: дизайн v3 «Риска» — тёплый графит вместо чёрного, кобальт вместо янтарного, светлая тема «бумага», статусы в палитре v3. Логика озвучки, звонков и чата не менялась.",
+  "notes": "1.10.19: open_url — только http:// и https:// (security: intent:, javascript:, data:, file:, mailto:, sms:, tel:, geo:, content: заблокированы). Остальное без изменений.",
   "url": "https://github.com/roma1231jjj-cpu/nexus-speak/releases/latest/download/Nexus.apk"
 }

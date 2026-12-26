@@ -180,13 +180,16 @@ public final class DeviceTools {
                 String url = args != null ? args.optString("url", "").trim() : "";
                 if (url.isEmpty()) return "Не указан адрес.";
                 String lowUrl = url.toLowerCase(java.util.Locale.ROOT);
-                // только http(s): intent:// и javascript:, это уже запуск чужих компонентов
+                // только http:// и https:// — другие схемы блокированы (security audit)
                 if (lowUrl.startsWith("intent:") || lowUrl.startsWith("javascript:")
-                        || lowUrl.startsWith("data:") || lowUrl.startsWith("file:")) {
+                        || lowUrl.startsWith("data:") || lowUrl.startsWith("file:")
+                        || lowUrl.startsWith("mailto:") || lowUrl.startsWith("sms:")
+                        || lowUrl.startsWith("tel:") || lowUrl.startsWith("geo:")
+                        || lowUrl.startsWith("content:")) {
                     return "Такую ссылку открывать не буду.";
                 }
                 if (!lowUrl.startsWith("http://") && !lowUrl.startsWith("https://")) {
-                    url = "https://" + url;
+                    return "Только http:// и https:// разрешены.";
                 }
                 try {
                     ctx.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))

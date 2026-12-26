@@ -140,13 +140,18 @@ public final class Macros {
                     }
                     case "open_url": {
                         String low = value.toLowerCase(Locale.ROOT);
+                        // только http:// и https:// — другие схемы блокированы (security)
                         if (low.startsWith("intent:") || low.startsWith("javascript:")
-                                || low.startsWith("data:") || low.startsWith("file:")) {
+                                || low.startsWith("data:") || low.startsWith("file:")
+                                || low.startsWith("mailto:") || low.startsWith("sms:")
+                                || low.startsWith("tel:") || low.startsWith("geo:")
+                                || low.startsWith("content:")) {
                             log.append("ссылку пропустил; ");
                             break;
                         }
                         if (!low.startsWith("http://") && !low.startsWith("https://")) {
-                            value = "https://" + value;
+                            log.append("ссылку пропустил; ");
+                            break;
                         }
                         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(value))
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
